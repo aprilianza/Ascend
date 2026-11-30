@@ -3111,6 +3111,7 @@ html.ascend-calm-motion .hiw-node-ring {
 
 /* Frosted Pearl-Alabaster Primary Surfaces (Header, Dock, Legend, Rail, Popovers, Cards) */
 .map-theme-light .bg-\[\#111620\]\/95,
+.map-theme-light .bg-\[\#101620\]\/96,
 .map-theme-light .bg-\[\#10151E\]\/95,
 .map-theme-light .bg-\[\#10151E\]\/90,
 .map-theme-light .bg-\[\#10151F\]\/95,
@@ -3179,6 +3180,7 @@ html.ascend-calm-motion .hiw-node-ring {
 /* Recessed Controls, Inputs, KPI Boxes, Tabs, and Secondary Cards */
 .map-theme-light .bg-\[\#0A0E14\]\/90,
 .map-theme-light .bg-\[\#0A0E14\],
+.map-theme-light .bg-\[\#0A0F16\],
 .map-theme-light .bg-\[\#0D131C\],
 .map-theme-light .bg-\[\#090D14\],
 .map-theme-light .bg-\[\#0B0F16\]\/90,
@@ -3186,6 +3188,7 @@ html.ascend-calm-motion .hiw-node-ring {
 .map-theme-light .bg-\[\#0B0F16\]\/80,
 .map-theme-light .bg-\[\#0B0F16\]\/60,
 .map-theme-light .bg-\[\#0C1119\],
+.map-theme-light .bg-\[\#0D131C\],
 .map-theme-light .bg-\[\#111722\]\/90,
 .map-theme-light .bg-\[\#111722\]\/80,
 .map-theme-light .bg-\[\#111722\],
@@ -3200,6 +3203,7 @@ html.ascend-calm-motion .hiw-node-ring {
 }
 
 .map-theme-light .bg-\[\#18212E\]\/95,
+.map-theme-light .bg-\[\#102721\]\/95,
 .map-theme-light .hover\:bg-\[\#192A2D\]:hover {
   background-color: #E6F8F1 !important;
 }
@@ -3350,7 +3354,8 @@ html.ascend-calm-motion .hiw-node-ring {
 }
 
 /* Preserve white dot / knob inside switches or map-style swatches */
-.map-theme-light .map-style-light-road {
+.map-theme-light .map-style-light-road,
+.map-theme-light .map-switch-knob {
   background-color: #FFFFFF !important;
 }
 

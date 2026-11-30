@@ -189,17 +189,223 @@ function submitChatPreview() {
   )
 }
 
+// =========================================================================
+// 4. MOBILE-ONLY HEADLINE FINGER-SENSOR CIRCLE CURSOR (< 768px ONLY)
+//    - Small, low-opacity sensor ring inside #beranda (zero impact on Desktop!)
+//    - Passive touch tracking (never blocks scrolling!) + lifts slightly above
+//      fingertip so user can aim the sensor circle over hexagons & ASCEND letters
+//      without pressing/clicking them.
+// =========================================================================
+const heroSectionRef = ref<HTMLElement | null>(null)
+const backdropRef = ref<{ setTouchSensorPointer: (x: number, y: number, active: boolean) => void } | null>(null)
+let wordmarkEl: HTMLElement | null = null
+const letterEls: Array<HTMLElement | null> = Array.from({ length: 6 }, () => null)
+
+function setWordmarkEl(el: unknown) {
+  wordmarkEl = el instanceof HTMLElement ? el : null
+}
+
+function setLetterEl(el: unknown, idx: number) {
+  letterEls[idx] = el instanceof HTMLElement ? el : null
+}
+
+const mobileSensorVisible = ref(false)
+const mobileSensorX = ref(195)
+const mobileSensorY = ref(148)
+const mobileSensorActive = ref(false)
+
+let sensorRafId: number | null = null
+let sensorTargetX = 195
+let sensorTargetY = 148
+let sensorSmoothX = 195
+let sensorSmoothY = 148
+let sensorFingerDown = false
+let lastHumanTouchMs = 0
+let sensorHeroInView = true
+let sensorIntersectionObs: IntersectionObserver | null = null
+
+function isMobileSensorViewport(): boolean {
+  return typeof window !== 'undefined' && window.innerWidth < 768
+}
+
+function clampSensorToHero(x: number, y: number, rect: DOMRect): [number, number] {
+  const cx = Math.max(14, Math.min(rect.width - 14, x))
+  const cy = Math.max(14, Math.min(rect.height - 14, y))
+  return [cx, cy]
+}
+
+function updateWordmarkFromSensor(localX: number, localY: number, heroRect: DOMRect) {
+  if (!wordmarkEl) return
+  const clientX = heroRect.left + localX
+  const clientY = heroRect.top + localY
+  const wRect = wordmarkEl.getBoundingClientRect()
+  const padX = 12
+  const padY = 16
+  const overWordmark = clientX >= wRect.left - padX
+    && clientX <= wRect.right + padX
+    && clientY >= wRect.top - padY
+    && clientY <= wRect.bottom + padY
+
+  if (overWordmark) {
+    wordmarkHovered.value = true
+    let bestIdx = 0
+    let bestDist = Infinity
+    for (let i = 0; i < letterEls.length; i++) {
+      const lEl = letterEls[i]
+      if (!lEl) continue
+      const lr = lEl.getBoundingClientRect()
+      const lcx = (lr.left + lr.right) * 0.5
+      const d = Math.abs(clientX - lcx)
+      if (d < bestDist) {
+        bestDist = d
+        bestIdx = i
+      }
+    }
+    hoveredLetterIdx.value = bestIdx
+  } else if (wordmarkHovered.value) {
+    wordmarkHovered.value = false
+    hoveredLetterIdx.value = null
+  }
+}
+
+function handleHeroTouch(e: TouchEvent) {
+  if (!isMobileSensorViewport() || !heroSectionRef.value) return
+  const touch = e.touches[0]
+  if (!touch) return
+  const rect = heroSectionRef.value.getBoundingClientRect()
+  // Lift sensor circle slightly above fingertip (-28px) so thumb never obscures it
+  // and user can aim over ASCEND letters & hex cells without pressing directly on them
+  const [tx, ty] = clampSensorToHero(touch.clientX - rect.left, touch.clientY - rect.top - 28, rect)
+  sensorTargetX = tx
+  sensorTargetY = ty
+  sensorFingerDown = true
+  lastHumanTouchMs = performance.now()
+  mobileSensorActive.value = true
+  mobileSensorVisible.value = true
+}
+
+function handleHeroTouchEnd() {
+  if (!isMobileSensorViewport()) return
+  sensorFingerDown = false
+  lastHumanTouchMs = performance.now()
+}
+
+function handleHeroPointerMove(e: PointerEvent) {
+  if (!isMobileSensorViewport() || !heroSectionRef.value) return
+  const rect = heroSectionRef.value.getBoundingClientRect()
+  const inside = e.clientX >= rect.left && e.clientX <= rect.right && e.clientY >= rect.top && e.clientY <= rect.bottom
+  if (!inside) return
+  const yLift = e.pointerType === 'touch' ? 28 : 0
+  const [tx, ty] = clampSensorToHero(e.clientX - rect.left, e.clientY - rect.top - yLift, rect)
+  sensorTargetX = tx
+  sensorTargetY = ty
+  lastHumanTouchMs = performance.now()
+  mobileSensorActive.value = true
+  mobileSensorVisible.value = true
+}
+
+function tickMobileSensor(now: number) {
+  sensorRafId = null
+  if (!isMobileSensorViewport()) {
+    if (mobileSensorVisible.value) {
+      mobileSensorVisible.value = false
+      mobileSensorActive.value = false
+      backdropRef.value?.setTouchSensorPointer(0, 0, false)
+    }
+    return
+  }
+
+  if (!sensorHeroInView || !heroSectionRef.value) {
+    return
+  }
+
+  const rect = heroSectionRef.value.getBoundingClientRect()
+  if (rect.width > 0 && rect.height > 0) {
+    const timeSinceHuman = lastHumanTouchMs > 0 ? now - lastHumanTouchMs : Infinity
+    const humanRecent = sensorFingerDown || timeSinceHuman < 3800
+
+    if (!humanRecent) {
+      mobileSensorActive.value = false
+      if (!reducedMotion && !settings.calmMotion.value) {
+        // Gentle slow living drift softly sweeping the upper hero hex grid & brushing ASCEND
+        const t = now * 0.00048
+        const cx = rect.width * (0.5 + 0.34 * Math.sin(t))
+        const cy = rect.height * (0.24 + 0.14 * Math.sin(t * 2 + 0.6))
+        sensorTargetX = cx
+        sensorTargetY = cy
+      }
+    }
+
+    const lerp = sensorFingerDown ? 0.24 : humanRecent ? 0.14 : 0.06
+    sensorSmoothX += (sensorTargetX - sensorSmoothX) * lerp
+    sensorSmoothY += (sensorTargetY - sensorSmoothY) * lerp
+
+    mobileSensorX.value = sensorSmoothX
+    mobileSensorY.value = sensorSmoothY
+    mobileSensorVisible.value = true
+
+    backdropRef.value?.setTouchSensorPointer(sensorSmoothX, sensorSmoothY, true)
+    updateWordmarkFromSensor(sensorSmoothX, sensorSmoothY, rect)
+  }
+
+  sensorRafId = window.requestAnimationFrame(tickMobileSensor)
+}
+
+function syncMobileSensorLifecycle() {
+  if (isMobileSensorViewport()) {
+    if (heroSectionRef.value) {
+      const rect = heroSectionRef.value.getBoundingClientRect()
+      if (lastHumanTouchMs === 0 && rect.width > 0 && rect.height > 0) {
+        sensorTargetX = rect.width * 0.62
+        sensorTargetY = rect.height * 0.22
+        sensorSmoothX = sensorTargetX
+        sensorSmoothY = sensorTargetY
+      }
+    }
+    if (sensorRafId === null && sensorHeroInView) {
+      sensorRafId = window.requestAnimationFrame(tickMobileSensor)
+    }
+  } else {
+    if (sensorRafId !== null) {
+      window.cancelAnimationFrame(sensorRafId)
+      sensorRafId = null
+    }
+    mobileSensorVisible.value = false
+    mobileSensorActive.value = false
+    backdropRef.value?.setTouchSensorPointer(0, 0, false)
+  }
+}
+
 onMounted(() => {
   reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
   if (!reducedMotion) {
     scheduleNextCycle()
   }
+
+  if (heroSectionRef.value && 'IntersectionObserver' in window) {
+    sensorIntersectionObs = new IntersectionObserver(
+      (entries) => {
+        sensorHeroInView = Boolean(entries[0]?.isIntersecting)
+        if (sensorHeroInView && isMobileSensorViewport() && sensorRafId === null) {
+          sensorRafId = window.requestAnimationFrame(tickMobileSensor)
+        }
+      },
+      { threshold: 0.02 },
+    )
+    sensorIntersectionObs.observe(heroSectionRef.value)
+  }
+
+  window.addEventListener('resize', syncMobileSensorLifecycle, { passive: true })
+  syncMobileSensorLifecycle()
 })
 
 onBeforeUnmount(() => {
   clearCycleTimers()
   if (eateryLeaveTimer) clearTimeout(eateryLeaveTimer)
   if (chatLeaveTimer) clearTimeout(chatLeaveTimer)
+  if (sensorRafId !== null) window.cancelAnimationFrame(sensorRafId)
+  sensorIntersectionObs?.disconnect()
+  window.removeEventListener('resize', syncMobileSensorLifecycle)
 })
 
 const totalAreasFormatted = computed(() => {
@@ -212,11 +418,34 @@ const totalAreasFormatted = computed(() => {
 <template>
   <section
     id="beranda"
+    ref="heroSectionRef"
     :class="fitReady && isCompact ? 'min-h-[740px] pt-24' : 'min-h-0 md:min-h-[calc(100svh-160px)] pt-20 md:pt-24'"
     class="relative w-full bg-[#050C0F] overflow-x-clip flex flex-col justify-between"
+    @touchstart.passive="handleHeroTouch"
+    @touchmove.passive="handleHeroTouch"
+    @touchend.passive="handleHeroTouchEnd"
+    @touchcancel.passive="handleHeroTouchEnd"
+    @pointermove.passive="handleHeroPointerMove"
   >
     <!-- 5 FLUID 60FPS BACKDROP SCENES + SMART TEXT-DIMMING VARIED-STYLE LUHUR MINT HEX CURSOR -->
-    <HomeHeroBackdrop2D :wordmark-hovered="wordmarkHovered" />
+    <HomeHeroBackdrop2D ref="backdropRef" :wordmark-hovered="wordmarkHovered" />
+
+    <!-- MOBILE-ONLY SUBTLE FINGER-SENSOR CIRCLE INDICATOR (Low opacity, small ring, strictly scoped to Hero!) -->
+    <div
+      v-if="mobileSensorVisible"
+      class="md:hidden pointer-events-none absolute top-0 left-0 z-30 flex items-center justify-center rounded-full border transition-opacity duration-300"
+      :class="
+        mobileSensorActive || wordmarkHovered
+          ? 'w-[20px] h-[20px] border-[#00E5A8]/65 bg-[#00E5A8]/[0.07] opacity-[0.36] shadow-[0_0_10px_rgba(0,229,168,0.2)]'
+          : 'w-[18px] h-[18px] border-[#34D399]/50 bg-[#10B981]/[0.04] opacity-[0.22]'
+      "
+      :style="{
+        transform: `translate3d(${mobileSensorX.toFixed(1)}px, ${mobileSensorY.toFixed(1)}px, 0) translate(-50%, -50%)`,
+      }"
+      aria-hidden="true"
+    >
+      <span class="w-[3.5px] h-[3.5px] rounded-full bg-[#34D399]/80" />
+    </div>
 
     <!-- LEFT & RIGHT INTERACTIVE 3D-HEX BUYER-SELLER WINGS (Absolute on md+; mirrored cleanly inline below on < md!) -->
     <HomeHeroAscendStoryTrial
@@ -284,6 +513,7 @@ const totalAreasFormatted = computed(() => {
         <div class="inline-flex flex-col items-stretch w-fit max-w-full mt-2">
           <div
             :key="`wordmark-${cycleKey}`"
+            :ref="setWordmarkEl"
             class="relative inline-flex items-baseline justify-center select-none cursor-default pr-3 md:pr-12"
             :class="{ 'ascend-2d-hovered': wordmarkHovered }"
             aria-label="ASCEND"
@@ -300,6 +530,7 @@ const totalAreasFormatted = computed(() => {
             <span
               v-for="(item, idx) in wordmarkLetters"
               :key="`${item.char}-${cycleKey}`"
+              :ref="(el) => setLetterEl(el, idx)"
               class="font-display font-extrabold leading-[0.86] tracking-[-0.035em]"
               :class="[
                 fitReady && isCompact ? 'text-[152px]' : 'text-[clamp(50px,15.5vw,152px)]',

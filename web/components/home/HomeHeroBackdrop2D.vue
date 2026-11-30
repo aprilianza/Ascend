@@ -92,11 +92,33 @@ let dpr = 1
 // Sticky pointer tracking: NEVER snaps back to bottom-right while user is in Hero!
 let hasUserMoved = false
 let pointerInside = false
+let externalSensorActive = false
 let cursorVisibility = 0.65
 let targetX = 0
 let targetY = 0
 let smoothX = 0
 let smoothY = 0
+
+function setTouchSensorPointer(x: number, y: number, active: boolean) {
+  externalSensorActive = active
+  if (!active) {
+    pointerInside = false
+    return
+  }
+  if (!hasUserMoved || !pointerInside) {
+    smoothX = x
+    smoothY = y
+    hasUserMoved = true
+  }
+  pointerInside = true
+  targetX = x
+  targetY = y
+  if (prefersReducedMotion) scheduleRender()
+}
+
+defineExpose({
+  setTouchSensorPointer,
+})
 
 const cellAlphas = new Map<string, number>()
 const ripples: RippleWave[] = []
@@ -879,7 +901,9 @@ function renderFrame(now: number) {
   smoothY += (targetY - smoothY) * (prefersReducedMotion ? 1 : 0.16)
 
   if (cursorVisibility > 0.01 || cellAlphas.size > 0 || ripples.length > 0) {
-    // Smart proximity dimming: attenuate cursor hexes by ~80-85% when approaching central typography & buttons!
+    // Smart proximity dimming: attenuate cursor hexes over central typography on Desktop;
+    // on Mobile (< 768px) keep hexes softly visible right around the subtle finger-sensor circle!
+    const isMobileCanvas = width < 768
     const safeHalfW = Math.min(430, width * 0.34)
     const safeHalfH = Math.min(315, height * 0.37)
     const safeCx = width * 0.5
@@ -887,12 +911,14 @@ function renderFrame(now: number) {
     const qx = Math.max(0, Math.abs(smoothX - safeCx) - safeHalfW)
     const qy = Math.max(0, Math.abs(smoothY - safeCy) - safeHalfH)
     const distFromTextZone = Math.hypot(qx, qy)
-    // 0.16 inside text/button zone (~84% opacity reduction!) -> smoothly rises to 1.0 in open wings
-    const textClearanceFactor = 0.16 + 0.84 * smoothstep(distFromTextZone / 135)
+    // Desktop: 0.16 inside text/button zone (~84% reduction); Mobile: 0.56 so finger-sensor clearly reveals hexes
+    const textClearanceFactor = isMobileCanvas
+      ? 0.56 + 0.44 * smoothstep(distFromTextZone / 110)
+      : 0.16 + 0.84 * smoothstep(distFromTextZone / 135)
 
     // Subtle monochrome emerald cursor halo (also gently dims over typography!)
     if (cursorVisibility > 0.02) {
-      const haloRadius = width < 640 ? 150 : 220
+      const haloRadius = width < 640 ? 142 : 220
       const haloFactor = cursorVisibility * (0.28 + 0.72 * textClearanceFactor)
       const halo = ctx.createRadialGradient(smoothX, smoothY, 8, smoothX, smoothY, haloRadius)
       halo.addColorStop(0, `rgba(16, 185, 129, ${(0.068 * haloFactor).toFixed(3)})`)
@@ -904,12 +930,16 @@ function renderFrame(now: number) {
       ctx.fill()
     }
 
-    const hexR = width < 640 ? 29 : 40
+    const hexR = width < 640 ? 28 : 40
     const hexW = SQRT3 * hexR
     const rowStep = 1.5 * hexR
-    const clusterRadius = width < 640 ? 136 : 202
-    // Lowered baseline opacity + ~84% attenuation right over center fonts & buttons
-    const peakOpacity = (props.wordmarkHovered ? 0.18 : 0.165) * cursorVisibility * textClearanceFactor
+    const clusterRadius = width < 640 ? 132 : 202
+    // Lowered baseline opacity on Desktop; crisp tasteful visibility around mobile finger-sensor
+    const peakOpacity = (
+      isMobileCanvas
+        ? (props.wordmarkHovered ? 0.24 : 0.21)
+        : (props.wordmarkHovered ? 0.18 : 0.165)
+    ) * cursorVisibility * textClearanceFactor
 
     const minRow = Math.max(-1, Math.floor((smoothY - clusterRadius - 90) / rowStep) - 1)
     const maxRow = Math.ceil((smoothY + clusterRadius + 90) / rowStep) + 1
@@ -930,7 +960,9 @@ function renderFrame(now: number) {
         // Also gently dim individual cells that overlap the central text/button safe zone
         const cellQx = Math.max(0, Math.abs(cx - safeCx) - (safeHalfW - 18))
         const cellQy = Math.max(0, Math.abs(cy - safeCy) - (safeHalfH - 18))
-        const cellTextDim = 0.22 + 0.78 * smoothstep(Math.hypot(cellQx, cellQy) / 115)
+        const cellTextDim = isMobileCanvas
+          ? 0.62 + 0.38 * smoothstep(Math.hypot(cellQx, cellQy) / 96)
+          : 0.22 + 0.78 * smoothstep(Math.hypot(cellQx, cellQy) / 115)
 
         const effectiveRadius = clusterRadius + spec.jitter
         let targetAlpha = 0
@@ -1102,6 +1134,8 @@ function updateCanvasSize() {
 }
 
 function handlePointerMove(e: PointerEvent) {
+  // When mobile finger-sensor controls the hero pointer, avoid fighting synthetic mouse events
+  if (externalSensorActive && width < 768) return
   const root = rootRef.value
   if (!root) return
   const rect = root.getBoundingClientRect()

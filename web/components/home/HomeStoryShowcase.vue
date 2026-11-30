@@ -126,7 +126,7 @@ function computeVisualState(p: number) {
   const zoomT = clamp((p - 0.12) / (0.72 - 0.12), 0, 1)
   const zoomEase = 1 - Math.pow(1 - zoomT, 2.3)
   const isPortrait = typeof window !== 'undefined' && window.innerWidth < window.innerHeight
-  const startZoom = isPortrait ? 1.85 : 2.18
+  const startZoom = isPortrait ? 1.56 : 2.18
   const baseScale = startZoom - (startZoom - 1.0) * zoomEase
 
   // Subtle GTA VI recede during the blackout fade-out (0.78 -> 0.98)
@@ -183,15 +183,17 @@ function drawCanvas(force = false) {
   // On wide displays (>= 16:9), fill width and cover cleanly; on 16:10 or portrait, fit width
   // so the zoomed-in start is full-bleed and zoom-out reveals the full cinema panorama.
   const viewAspect = pixelW / pixelH
+  const isPortraitView = viewAspect < 1
   let baseW: number
   let baseH: number
   if (viewAspect >= FRAME_ASPECT) {
     baseW = pixelW
     baseH = pixelW / FRAME_ASPECT
-  } else if (viewAspect < 1) {
-    // Portrait phone: give cinematic vertical presence while smoothly pulling back to show Bandung skyline
-    baseH = Math.max(pixelW / FRAME_ASPECT, pixelH * 0.54)
-    baseW = baseH * FRAME_ASPECT
+  } else if (isPortraitView) {
+    // Portrait phone: size core frame so ASCEND wordmark fits cleanly without horizontal clipping,
+    // then seamlessly extend the top aurora sky & bottom emerald forest canopy edge-to-edge (0% black bars!)
+    baseW = Math.min(pixelH * FRAME_ASPECT, pixelW * 1.92)
+    baseH = baseW / FRAME_ASPECT
   } else {
     baseW = pixelW
     baseH = pixelW / FRAME_ASPECT
@@ -210,27 +212,107 @@ function drawCanvas(force = false) {
 
   ctx.imageSmoothingEnabled = true
   ctx.imageSmoothingQuality = 'high'
-  ctx.drawImage(img, dx, dy, drawW, drawH)
 
-  // Feather top & bottom edges of the drawn panorama directly into #020406
-  // so mobile portrait and 16:10 viewports melt seamlessly with zero hard rectangle seams
-  const topEdge = Math.max(0, dy)
-  const topFadeH = Math.max(24 * dpr, drawH * 0.12)
-  const topGrad = ctx.createLinearGradient(0, topEdge, 0, topEdge + topFadeH)
-  topGrad.addColorStop(0, 'rgba(2, 4, 6, 0.96)')
-  topGrad.addColorStop(0.55, 'rgba(2, 4, 6, 0.34)')
-  topGrad.addColorStop(1, 'rgba(2, 4, 6, 0)')
-  ctx.fillStyle = topGrad
-  ctx.fillRect(0, topEdge - 2, pixelW, topFadeH + 4)
+  if (isPortraitView) {
+    // Pass 1: Silky out-of-focus aurora night sky extending seamlessly from dy all the way to y = 0
+    if (dy > 0) {
+      const skySrcH = Math.max(2, img.naturalHeight * 0.22)
+      ctx.save()
+      ctx.filter = `blur(${Math.round(10 * dpr)}px)`
+      ctx.translate(0, dy)
+      ctx.scale(1, -1)
+      ctx.drawImage(img, 0, 0, img.naturalWidth, skySrcH, dx - 16 * dpr, -2 * dpr, drawW + 32 * dpr, dy + 24 * dpr)
+      ctx.restore()
 
-  const bottomEdge = Math.min(pixelH, dy + drawH)
-  const bottomFadeH = Math.max(28 * dpr, drawH * 0.15)
-  const botGrad = ctx.createLinearGradient(0, bottomEdge - bottomFadeH, 0, bottomEdge)
-  botGrad.addColorStop(0, 'rgba(2, 4, 6, 0)')
-  botGrad.addColorStop(0.5, 'rgba(2, 4, 6, 0.38)')
-  botGrad.addColorStop(1, 'rgba(2, 4, 6, 0.98)')
-  ctx.fillStyle = botGrad
-  ctx.fillRect(0, bottomEdge - bottomFadeH - 2, pixelW, bottomFadeH + 4)
+      const skyBlend = ctx.createLinearGradient(0, 0, 0, dy + 24 * dpr)
+      skyBlend.addColorStop(0, 'rgba(4, 15, 19, 0.56)')
+      skyBlend.addColorStop(0.55, 'rgba(6, 23, 25, 0.2)')
+      skyBlend.addColorStop(1, 'rgba(6, 23, 25, 0)')
+      ctx.fillStyle = skyBlend
+      ctx.fillRect(0, 0, pixelW, dy + 26 * dpr)
+
+      // Crisp unstretched subtle night-sky stars across upper aurora sky
+      ctx.fillStyle = 'rgba(216, 245, 238, 0.42)'
+      const starSeeds = [
+        [0.14, 0.28, 1.0], [0.29, 0.46, 0.85], [0.43, 0.22, 1.15], [0.58, 0.38, 0.9],
+        [0.74, 0.26, 1.1], [0.87, 0.48, 0.85], [0.21, 0.66, 0.9], [0.66, 0.62, 1.0],
+        [0.82, 0.72, 0.8], [0.36, 0.76, 0.85], [0.52, 0.54, 0.95], [0.09, 0.55, 0.8],
+      ] as const
+      for (const [sx, sy, sr] of starSeeds) {
+        ctx.beginPath()
+        ctx.arc(pixelW * sx, dy * sy, sr * dpr, 0, Math.PI * 2)
+        ctx.fill()
+      }
+    }
+
+    // Pass 2: Cinematic bokeh emerald forest depth extending smoothly from botY to pixelH (zero stretched streaks!)
+    const botY = dy + drawH
+    if (botY < pixelH) {
+      const extH = pixelH - botY
+      const forestSrcY = img.naturalHeight * 0.74
+      const forestSrcH = Math.max(2, img.naturalHeight - forestSrcY)
+      const naturalExtH = Math.max(extH + 28 * dpr, drawH * 0.34)
+      ctx.save()
+      ctx.beginPath()
+      ctx.rect(0, botY - 8 * dpr, pixelW, extH + 12 * dpr)
+      ctx.clip()
+      ctx.filter = `blur(${Math.round(14 * dpr)}px)`
+      ctx.translate(0, botY)
+      ctx.scale(1, -1)
+      ctx.drawImage(img, 0, forestSrcY, img.naturalWidth, forestSrcH, dx - 20 * dpr, -naturalExtH + 2 * dpr, drawW + 40 * dpr, naturalExtH)
+      ctx.restore()
+
+      const forestBlend = ctx.createLinearGradient(0, botY - 26 * dpr, 0, pixelH)
+      forestBlend.addColorStop(0, 'rgba(3, 14, 12, 0)')
+      forestBlend.addColorStop(0.28, 'rgba(4, 18, 15, 0.36)')
+      forestBlend.addColorStop(0.7, 'rgba(3, 13, 12, 0.68)')
+      forestBlend.addColorStop(1, 'rgba(2, 9, 10, 0.86)')
+      ctx.fillStyle = forestBlend
+      ctx.fillRect(0, botY - 26 * dpr, pixelW, extH + 28 * dpr)
+    }
+
+    // Pass 3: Crisp full-resolution central panorama frame right on top with whisper-soft edge melt
+    ctx.drawImage(img, dx, dy, drawW, drawH)
+
+    // Ultra-subtle seam-dissolve mists right at dy and botY (tinted to sky/forest, zero black bars!)
+    if (dy > 0) {
+      const topSeam = ctx.createLinearGradient(0, dy - 16 * dpr, 0, dy + 20 * dpr)
+      topSeam.addColorStop(0, 'rgba(7, 26, 28, 0)')
+      topSeam.addColorStop(0.48, 'rgba(7, 26, 28, 0.36)')
+      topSeam.addColorStop(1, 'rgba(7, 26, 28, 0)')
+      ctx.fillStyle = topSeam
+      ctx.fillRect(0, dy - 16 * dpr, pixelW, 36 * dpr)
+    }
+    if (botY < pixelH) {
+      const botSeam = ctx.createLinearGradient(0, botY - 22 * dpr, 0, botY + 18 * dpr)
+      botSeam.addColorStop(0, 'rgba(4, 18, 14, 0)')
+      botSeam.addColorStop(0.52, 'rgba(4, 18, 14, 0.44)')
+      botSeam.addColorStop(1, 'rgba(4, 18, 14, 0)')
+      ctx.fillStyle = botSeam
+      ctx.fillRect(0, botY - 22 * dpr, pixelW, 40 * dpr)
+    }
+  } else {
+    ctx.drawImage(img, dx, dy, drawW, drawH)
+
+    // Desktop-only feather top & bottom edges of the drawn panorama directly into #020406
+    const topEdge = Math.max(0, dy)
+    const topFadeH = Math.max(24 * dpr, drawH * 0.12)
+    const topGrad = ctx.createLinearGradient(0, topEdge, 0, topEdge + topFadeH)
+    topGrad.addColorStop(0, 'rgba(2, 4, 6, 0.96)')
+    topGrad.addColorStop(0.55, 'rgba(2, 4, 6, 0.34)')
+    topGrad.addColorStop(1, 'rgba(2, 4, 6, 0)')
+    ctx.fillStyle = topGrad
+    ctx.fillRect(0, topEdge - 2, pixelW, topFadeH + 4)
+
+    const bottomEdge = Math.min(pixelH, dy + drawH)
+    const bottomFadeH = Math.max(28 * dpr, drawH * 0.15)
+    const botGrad = ctx.createLinearGradient(0, bottomEdge - bottomFadeH, 0, bottomEdge)
+    botGrad.addColorStop(0, 'rgba(2, 4, 6, 0)')
+    botGrad.addColorStop(0.5, 'rgba(2, 4, 6, 0.38)')
+    botGrad.addColorStop(1, 'rgba(2, 4, 6, 0.98)')
+    ctx.fillStyle = botGrad
+    ctx.fillRect(0, bottomEdge - bottomFadeH - 2, pixelW, bottomFadeH + 4)
+  }
 
   lastDrawnFrame = frameIndex
   lastDrawnScale = scale
@@ -436,12 +518,18 @@ onBeforeUnmount(() => {
           aria-hidden="true"
         />
 
-        <!-- Soft Cinema Letterbox & Radial Edge Feather (blends 16:9 panorama seamlessly into #020406) -->
+        <!-- Soft Cinema Letterbox & Radial Edge Feather (Desktop full letterbox feather; Mobile light edge vignette only so full-screen frame stays bright & full-bleed!) -->
         <div
-          class="pointer-events-none absolute inset-0"
+          class="hidden md:block pointer-events-none absolute inset-0"
           style="background:
             linear-gradient(180deg, rgba(2, 4, 6, 0.92) 0%, rgba(2, 4, 6, 0.28) 12%, transparent 24%, transparent 76%, rgba(2, 4, 6, 0.34) 88%, rgba(2, 4, 6, 0.96) 100%),
             radial-gradient(ellipse 84% 78% at 50% 50%, transparent 56%, rgba(2, 4, 6, 0.52) 100%);"
+          aria-hidden="true"
+        />
+        <div
+          class="md:hidden pointer-events-none absolute inset-0"
+          style="background:
+            linear-gradient(180deg, rgba(2, 8, 10, 0.38) 0%, transparent 14%, transparent 82%, rgba(2, 8, 10, 0.52) 100%);"
           aria-hidden="true"
         />
       </div>

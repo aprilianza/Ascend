@@ -776,9 +776,9 @@ function selectRegionFilter(next: RegionFilter) {
     const allBounds = computeFeaturesBounds(areas.value.features)
     if (allBounds) {
       mapInstance.fitBounds(allBounds, {
-        padding: getCameraPadding(),
+        padding: getRegionBoundsPadding(),
         maxZoom: 12.2,
-        duration: 720,
+        duration: settings.calmMotion.value ? 260 : 720,
       })
     } else {
       resetMapView()
@@ -793,9 +793,9 @@ function selectRegionFilter(next: RegionFilter) {
   const bounds = computeFeaturesBounds(matchedFeats)
   if (bounds) {
     mapInstance.fitBounds(bounds, {
-      padding: getCameraPadding(),
+      padding: getRegionBoundsPadding(),
       maxZoom: next.kind === 'district' ? 14.3 : 12.7,
-      duration: 760,
+      duration: settings.calmMotion.value ? 260 : 760,
     })
   }
 }
@@ -1042,21 +1042,51 @@ function getCameraPadding() {
   if (isMobile.value) {
     const sheetPad = mobileSheetState.value === 'half'
       ? Math.round(viewportH.value * 0.46)
-      : 108
+      : (selectedFeature.value ? 124 : 78)
     return {
-      top: 126,
+      top: 112,
       bottom: sheetPad,
-      left: 20,
-      right: 60,
+      left: 24,
+      right: 48,
     }
   }
   const dockPad = drawerOpen.value
     ? Math.round((isCompact.value ? mapRightDockWidthPx.value : 402) + (isCompact.value ? 22 : 26))
     : (isCompact.value ? 18 : 28)
+  const legendPad = !legendCollapsed.value
+    ? Math.round(274 * legendScale.value) + (isCompact.value ? 18 : 24)
+    : Math.round(54 * leftRailScale.value) + 20
+  const availableMid = viewportW.value - legendPad - dockPad
   return {
-    top: isCompact.value ? mapTopOffsetPx.value + 12 : 84,
-    bottom: isCompact.value ? mapBottomOffsetPx.value + 20 : 74,
-    left: isCompact.value ? Math.round(54 * leftRailScale.value) + 14 : 68,
+    top: isCompact.value ? mapTopOffsetPx.value + 14 : 90,
+    bottom: isCompact.value ? mapBottomOffsetPx.value + 24 : 84,
+    left: availableMid >= 240 ? legendPad : (isCompact.value ? Math.round(54 * leftRailScale.value) + 14 : 68),
+    right: dockPad,
+  }
+}
+
+// Balanced camera bounds padding for Area/Zone/District & Label filters on both Desktop and Mobile
+// Keeps filtered hexagons centered in the visible map canvas between Left Legend & Right Dock (Desktop) or Top Bar & Compact Rail (Mobile)
+function getRegionBoundsPadding() {
+  if (isMobile.value) {
+    return {
+      top: 114,
+      bottom: mobileSheetState.value === 'half' ? Math.round(viewportH.value * 0.46) : (selectedFeature.value ? 130 : 82),
+      left: 26,
+      right: 48,
+    }
+  }
+  const legendPad = !legendCollapsed.value
+    ? Math.round(274 * legendScale.value) + (isCompact.value ? 20 : 28)
+    : Math.round(54 * leftRailScale.value) + 24
+  const dockPad = drawerOpen.value
+    ? Math.round((isCompact.value ? mapRightDockWidthPx.value : 402) + (isCompact.value ? 22 : 30))
+    : (isCompact.value ? 24 : 44)
+  const availableMid = viewportW.value - legendPad - dockPad
+  return {
+    top: isCompact.value ? mapTopOffsetPx.value + 16 : 96,
+    bottom: isCompact.value ? mapBottomOffsetPx.value + 30 : 102,
+    left: availableMid >= 240 ? legendPad : (isCompact.value ? Math.round(54 * leftRailScale.value) + 18 : 74),
     right: dockPad,
   }
 }
@@ -1475,9 +1505,7 @@ function selectArea(feature: AreaFeature | null, fly = true) {
     rightTab.value = 'area'
     drawerOpen.value = true
     if (isMobile.value) {
-      mobilePicker.value = null
-      mobileSearchOpen.value = false
-      mobileNavMenuOpen.value = false
+      closeMobileOverlays()
       mobileSheetState.value = 'peek'
     }
     if (fly && mapInstance) {
@@ -1841,8 +1869,26 @@ function apply3DCameraAndBuildings() {
 }
 
 function toggleLabelFilter(label: AreaLabel) {
-  activeLabelFilter.value = activeLabelFilter.value === label ? null : label
+  const next = activeLabelFilter.value === label ? null : label
+  activeLabelFilter.value = next
   applyMapFiltersAndSelection()
+
+  if (!mapInstance || !areas.value || !next) return
+  const r = activeRegion.value
+  const matched = areas.value.features.filter((f) => {
+    if (f.properties.label !== next) return false
+    if (r.kind === 'zone') return f.properties.area_name === r.id
+    if (r.kind === 'district') return f.properties.kecamatan === r.name
+    return true
+  })
+  const bounds = computeFeaturesBounds(matched)
+  if (bounds) {
+    mapInstance.fitBounds(bounds, {
+      padding: getRegionBoundsPadding(),
+      maxZoom: 13.4,
+      duration: settings.calmMotion.value ? 260 : 700,
+    })
+  }
 }
 
 function spotlightOpportunities() {
@@ -1902,7 +1948,7 @@ function resetMapView() {
     zoom: BANDUNG_ZOOM,
     pitch: is3DMode.value ? 45 : 0,
     bearing: 0,
-    padding: getCameraPadding(),
+    padding: getRegionBoundsPadding(),
     duration: 650,
   })
 }
@@ -1979,8 +2025,7 @@ function openShortlistTab() {
   rightTab.value = 'shortlist'
   drawerOpen.value = true
   if (isMobile.value) {
-    mobilePicker.value = null
-    mobileSearchOpen.value = false
+    closeMobileOverlays('sheet')
     mobileSheetState.value = 'half'
   }
 }
@@ -1989,8 +2034,7 @@ function openAskTab() {
   rightTab.value = 'ask'
   drawerOpen.value = true
   if (isMobile.value) {
-    mobilePicker.value = null
-    mobileSearchOpen.value = false
+    closeMobileOverlays('sheet')
     mobileSheetState.value = 'half'
   }
 }
@@ -1999,6 +2043,179 @@ function cycleMobileSheetSize() {
   if (mobileSheetState.value === 'peek') mobileSheetState.value = 'half'
   else if (mobileSheetState.value === 'half') mobileSheetState.value = 'full'
   else mobileSheetState.value = 'peek'
+}
+
+// Native Mobile Sheet Swipe/Scroll Gesture (Swipe Up = Open Full, Swipe Down = Close/Collapse — Zero Extra UI!)
+const mobileSheetDragY = ref(0)
+const mobileSheetDragging = ref(false)
+let sheetTouchStartY = 0
+let sheetTouchStartX = 0
+let sheetTouchStartAt = 0
+let sheetTouchAxis: 'x' | 'y' | null = null
+let sheetTouchScrollEl: HTMLElement | null = null
+let sheetTouchSuppressClick = false
+let sheetWheelAccum = 0
+let sheetWheelTimer: ReturnType<typeof setTimeout> | null = null
+
+function findScrollableAncestor(target: EventTarget | null, root: HTMLElement | null): HTMLElement | null {
+  let el = target instanceof HTMLElement ? target : null
+  while (el && el !== root) {
+    const style = window.getComputedStyle(el)
+    const overflowY = style.overflowY
+    if ((overflowY === 'auto' || overflowY === 'scroll') && el.scrollHeight > el.clientHeight + 2) {
+      return el
+    }
+    el = el.parentElement
+  }
+  return null
+}
+
+function onMobileSheetTouchStart(e: TouchEvent) {
+  if (!isMobile.value || e.touches.length !== 1) return
+  const target = e.target as HTMLElement | null
+  if (target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) return
+
+  const touch = e.touches[0]!
+  sheetTouchStartY = touch.clientY
+  sheetTouchStartX = touch.clientX
+  sheetTouchStartAt = performance.now()
+  sheetTouchAxis = null
+  sheetTouchSuppressClick = false
+  sheetTouchScrollEl = findScrollableAncestor(e.target, e.currentTarget as HTMLElement | null)
+  mobileSheetDragY.value = 0
+  mobileSheetDragging.value = false
+}
+
+function onMobileSheetTouchMove(e: TouchEvent) {
+  if (!isMobile.value || e.touches.length !== 1 || sheetTouchStartAt === 0) return
+  const touch = e.touches[0]!
+  const dx = touch.clientX - sheetTouchStartX
+  const dy = touch.clientY - sheetTouchStartY
+
+  if (sheetTouchAxis === null) {
+    if (Math.abs(dx) < 6 && Math.abs(dy) < 6) return
+    sheetTouchAxis = Math.abs(dy) >= Math.abs(dx) ? 'y' : 'x'
+  }
+  if (sheetTouchAxis !== 'y') return
+
+  const state = mobileSheetState.value
+  const scrollTop = sheetTouchScrollEl ? sheetTouchScrollEl.scrollTop : 0
+
+  if (state === 'peek') {
+    mobileSheetDragging.value = true
+    sheetTouchSuppressClick = true
+    if (dy < 0) {
+      mobileSheetDragY.value = Math.max(-135, dy * 0.72)
+    } else {
+      mobileSheetDragY.value = Math.min(84, dy * 0.52)
+    }
+    if (e.cancelable) e.preventDefault()
+    return
+  }
+
+  // Expanded ('full' or 'half'): allow swipe-down collapse from header OR when scrolled to top of body
+  if (dy > 0 && (!sheetTouchScrollEl || scrollTop <= 1)) {
+    mobileSheetDragging.value = true
+    sheetTouchSuppressClick = true
+    mobileSheetDragY.value = Math.min(240, dy * 0.82)
+    if (e.cancelable) e.preventDefault()
+    return
+  }
+
+  // Allow swipe-up from 'half' header to 'full'
+  if (state === 'half' && dy < 0 && !sheetTouchScrollEl) {
+    mobileSheetDragging.value = true
+    sheetTouchSuppressClick = true
+    mobileSheetDragY.value = Math.max(-135, dy * 0.72)
+    if (e.cancelable) e.preventDefault()
+  }
+}
+
+function onMobileSheetTouchEnd(e: TouchEvent) {
+  if (!isMobile.value || sheetTouchStartAt === 0) return
+  const changed = e.changedTouches[0]
+  const dy = changed ? changed.clientY - sheetTouchStartY : mobileSheetDragY.value
+  const dt = Math.max(16, performance.now() - sheetTouchStartAt)
+  const velocity = dy / dt
+  const wasDragging = mobileSheetDragging.value
+  const state = mobileSheetState.value
+
+  sheetTouchStartAt = 0
+  sheetTouchAxis = null
+  sheetTouchScrollEl = null
+  mobileSheetDragging.value = false
+  mobileSheetDragY.value = 0
+
+  if (!wasDragging) return
+
+  if (state === 'peek') {
+    if (dy < -30 || (velocity < -0.3 && dy < -14)) {
+      if (selectedFeature.value) {
+        openMobileAreaSheet('full')
+      }
+    } else if (dy > 58 || (velocity > 0.48 && dy > 28)) {
+      if (selectedFeature.value) {
+        selectArea(null, false)
+      }
+    }
+  } else if (state === 'full') {
+    if (dy > 46 || (velocity > 0.34 && dy > 18)) {
+      mobileSheetState.value = 'peek'
+    }
+  } else if (state === 'half') {
+    if (dy < -36 || (velocity < -0.32 && dy < -16)) {
+      mobileSheetState.value = 'full'
+    } else if (dy > 42 || (velocity > 0.34 && dy > 16)) {
+      mobileSheetState.value = 'peek'
+    }
+  }
+
+  if (sheetTouchSuppressClick) {
+    setTimeout(() => {
+      sheetTouchSuppressClick = false
+    }, 120)
+  }
+}
+
+function onMobileSheetTouchCancel() {
+  sheetTouchStartAt = 0
+  sheetTouchAxis = null
+  sheetTouchScrollEl = null
+  mobileSheetDragging.value = false
+  mobileSheetDragY.value = 0
+}
+
+function onMobileSheetWheel(e: WheelEvent) {
+  if (!isMobile.value) return
+  const root = e.currentTarget as HTMLElement | null
+  const scrollEl = findScrollableAncestor(e.target, root)
+  const state = mobileSheetState.value
+
+  if (sheetWheelTimer) clearTimeout(sheetWheelTimer)
+  sheetWheelTimer = setTimeout(() => {
+    sheetWheelAccum = 0
+  }, 180)
+
+  // On Peek Card: scrolling down (natural scroll-to-reveal-more) opens full description
+  if (state === 'peek' && selectedFeature.value) {
+    sheetWheelAccum += e.deltaY
+    if (sheetWheelAccum > 38) {
+      sheetWheelAccum = 0
+      openMobileAreaSheet('full')
+    }
+    return
+  }
+
+  // On Expanded Sheet at very top (scrollTop <= 0): scrolling up past top edge closes to Peek Card
+  if ((state === 'full' || state === 'half') && (!scrollEl || scrollEl.scrollTop <= 0) && e.deltaY < 0) {
+    sheetWheelAccum += e.deltaY
+    if (sheetWheelAccum < -52) {
+      sheetWheelAccum = 0
+      mobileSheetState.value = 'peek'
+    }
+  } else {
+    sheetWheelAccum = 0
+  }
 }
 
 function mountAscendLayers(map: import('maplibre-gl').Map) {
@@ -2683,22 +2900,61 @@ function handleDocumentClick(e: MouseEvent) {
   }
 }
 
+// Mutual exclusion for mobile overlays: opening any feature closes whichever feature was open previously
+function closeMobileOverlays(except?: 'search' | 'menu' | 'picker' | 'sheet' | 'about' | 'settings' | 'rent') {
+  if (!isMobile.value) return
+  if (except !== 'search') mobileSearchOpen.value = false
+  if (except !== 'menu') mobileNavMenuOpen.value = false
+  if (except !== 'picker') mobilePicker.value = null
+  if (except !== 'rent') rentNotice.value = false
+  if (except !== 'about') infoOpen.value = false
+  if (except !== 'settings') settingsOpen.value = false
+  if (except !== 'sheet' && mobileSheetState.value !== 'peek') {
+    mobileSheetState.value = 'peek'
+  }
+}
+
+function openMobileSearch() {
+  closeMobileOverlays('search')
+  mobileSearchOpen.value = true
+}
+
+function closeMobileSearch() {
+  mobileSearchOpen.value = false
+  mobileSearchInputRef.value?.blur()
+}
+
+function toggleMobileNavMenu() {
+  const next = !mobileNavMenuOpen.value
+  if (next) {
+    closeMobileOverlays('menu')
+  }
+  mobileNavMenuOpen.value = next
+}
+
+function openMobileAreaSheet(state: 'half' | 'full' = 'half') {
+  closeMobileOverlays('sheet')
+  rightTab.value = 'area'
+  mobileSheetState.value = state
+}
+
 function openAboutModal(tab: InfoModalTab = 'labels') {
   goodToKnowOpen.value = false
-  mobilePicker.value = null
-  mobileSearchOpen.value = false
+  closeMobileOverlays('about')
   infoTab.value = tab
   infoOpen.value = true
 }
 
 function toggleMobilePicker(kind: 'region' | 'layer' | 'legend' | 'style') {
-  mobileSearchOpen.value = false
-  mobilePicker.value = mobilePicker.value === kind ? null : kind
+  const next = mobilePicker.value === kind ? null : kind
+  if (next) {
+    closeMobileOverlays('picker')
+  }
+  mobilePicker.value = next
 }
 
 function openMobileSettings() {
-  mobilePicker.value = null
-  mobileSearchOpen.value = false
+  closeMobileOverlays('settings')
   settingsOpen.value = true
 }
 
@@ -2734,6 +2990,7 @@ onBeforeUnmount(() => {
   removeRentPins()
   if (locationBannerTimer) clearTimeout(locationBannerTimer)
   if (locateGuardTimer) clearTimeout(locateGuardTimer)
+  if (sheetWheelTimer) clearTimeout(sheetWheelTimer)
   mapInstance?.remove()
   mapInstance = null
 })
@@ -4381,95 +4638,189 @@ const hoverTooltipStyle = computed(() => {
          Shortlist, Ask Ascend Preview, Settings, and About Ascend Modal.
          ======================================================================== -->
     <template v-if="!loading && !error">
+      <!-- M-MAP-1B: Fixed-In-Place Filter Pills Row (All Areas | Market Room — NEVER shifts/moves when Hamburger opens!) -->
+      <div
+        v-if="!mobileSearchOpen && mobileSheetState === 'peek'"
+        class="md:hidden fixed inset-x-3 z-40 pointer-events-none"
+        style="top: calc(max(10px, env(safe-area-inset-top)) + 56px);"
+      >
+        <div class="pointer-events-auto grid grid-cols-2 gap-2">
+          <!-- Area / District Filter Pill -->
+          <button
+            type="button"
+            class="w-full h-9 px-3.5 rounded-full backdrop-blur-xl border flex items-center justify-between gap-1.5 font-sans text-[12.5px] font-medium transition-colors cursor-pointer shadow-md min-w-0"
+            :class="
+              activeRegion.kind !== 'all' || mobilePicker === 'region'
+                ? 'bg-[#102721]/95 border-mint/70 text-ink-primary'
+                : 'bg-[#111620]/95 border-white/15 text-ink-secondary'
+            "
+            @click="toggleMobilePicker('region')"
+          >
+            <span class="inline-flex items-center gap-1.5 min-w-0">
+              <MapPin class="w-3.5 h-3.5 shrink-0" :class="activeRegion.kind !== 'all' ? 'text-mint' : 'text-ink-muted'" />
+              <span class="truncate">{{ activeRegionLabel }}</span>
+            </span>
+            <ChevronDown class="w-3.5 h-3.5 text-ink-muted shrink-0" />
+          </button>
+
+          <!-- Data Layer Switcher Pill -->
+          <button
+            type="button"
+            class="w-full h-9 px-3.5 rounded-full backdrop-blur-xl border flex items-center justify-between gap-1.5 font-sans text-[12.5px] font-medium transition-colors cursor-pointer shadow-md min-w-0"
+            :class="
+              activeLayerId !== 'labels' || mobilePicker === 'layer'
+                ? 'bg-[#102721]/95 border-mint/70 text-ink-primary'
+                : 'bg-[#111620]/95 border-white/15 text-ink-secondary'
+            "
+            @click="toggleMobilePicker('layer')"
+          >
+            <span class="inline-flex items-center gap-1.5 min-w-0">
+              <Layers class="w-3.5 h-3.5 shrink-0" :style="{ color: activeLayerMeta.accent }" />
+              <span class="truncate">{{ activeLayerMeta.shortTitle }}</span>
+            </span>
+            <ChevronDown class="w-3.5 h-3.5 text-ink-muted shrink-0" />
+          </button>
+        </div>
+      </div>
+
+      <!-- Full-Screen Mobile Dimmed Backdrops (Dedicated Siblings Outside space-y-2 So Coverage Starts Strictly at y = 0px!) -->
+      <div
+        v-if="mobileSearchOpen"
+        class="md:hidden fixed inset-0 z-[54] bg-black/65 backdrop-blur-sm"
+        @click="closeMobileSearch()"
+      />
+      <div
+        v-else-if="mobileNavMenuOpen"
+        class="md:hidden fixed inset-0 z-[54] bg-black/35 backdrop-blur-[1px]"
+        @click="mobileNavMenuOpen = false"
+      />
+
       <!-- M-MAP-1: Floating Mobile Search Bar + Scrollable Quick-Tool Chip Rail -->
       <div
-        class="md:hidden fixed inset-x-0 top-0 z-40 px-3 pointer-events-none space-y-2"
+        class="md:hidden fixed inset-x-0 top-0 px-3 pointer-events-none space-y-2"
+        :class="mobileSearchOpen || mobileNavMenuOpen ? 'z-[55]' : 'z-40'"
         style="padding-top: max(10px, env(safe-area-inset-top));"
       >
-        <!-- Row 1: Compact Native Search Capsule -->
-        <div class="pointer-events-auto h-12 px-1.5 rounded-full bg-[#111620]/95 backdrop-blur-xl border border-white/15 shadow-[0_12px_36px_rgba(0,0,0,0.65)] flex items-center gap-1.5">
+        <!-- Row 1: Compact Native Search Capsule (Full-Width Search Input + Left X Button When Searching!) -->
+        <div class="pointer-events-auto h-12 px-1.5 rounded-full bg-[#111620]/95 backdrop-blur-xl border border-white/15 shadow-[0_4px_14px_rgba(0,0,0,0.26)] flex items-center gap-1.5">
+          <button
+            v-if="mobileSearchOpen"
+            type="button"
+            :aria-label="settings.t('Close search and return to map', 'Tutup pencarian dan kembali ke peta')"
+            class="w-8 h-8 rounded-full bg-[#1A212D] border border-white/15 flex items-center justify-center text-ink-primary hover:text-mint shrink-0 cursor-pointer"
+            @click="closeMobileSearch()"
+          >
+            <X class="w-4 h-4" :stroke-width="2.2" />
+          </button>
           <NuxtLink
+            v-else
             to="/"
             :aria-label="settings.t('Back to homepage', 'Kembali ke beranda')"
-            class="w-9 h-9 rounded-full bg-[#1A212D] border border-white/10 flex items-center justify-center text-ink-secondary hover:text-ink-primary shrink-0"
+            class="w-8 h-8 rounded-full bg-[#1A212D] border border-white/10 flex items-center justify-center text-ink-secondary hover:text-ink-primary shrink-0"
           >
             <ChevronLeft class="w-4 h-4" />
           </NuxtLink>
 
           <div
-            class="flex-1 min-w-0 flex items-center gap-2 h-9 px-2.5 rounded-full bg-[#0A0E14]/90 border transition-colors"
+            class="relative flex-1 min-w-0 flex items-center gap-1.5 h-9 px-3 rounded-full bg-[#0A0E14]/90 border transition-colors"
             :class="mobileSearchOpen ? 'border-mint/70' : 'border-white/10'"
           >
-            <Search class="w-4 h-4 text-ink-muted shrink-0" />
-            <input
-              ref="mobileSearchInputRef"
-              v-model="searchQuery"
-              type="text"
-              autocomplete="off"
-              spellcheck="false"
-              :placeholder="settings.t('Search district or area...', 'Cari kecamatan atau area...')"
-              :aria-label="settings.t('Search mapped district or neighborhood', 'Cari kecamatan atau area terpetakan')"
-              class="w-full min-w-0 bg-transparent text-[14px] font-sans text-ink-primary placeholder:text-ink-muted focus:outline-none select-text"
-              @focus="mobileSearchOpen = true; mobilePicker = null; mobileNavMenuOpen = false"
-              @keydown.enter.prevent="handleSearchEnter"
-            >
+            <Search class="w-3.5 h-3.5 text-ink-muted shrink-0" />
+            <div class="relative flex-1 min-w-0 flex items-center overflow-hidden">
+              <!-- Smooth Marquee Placeholder Overlay When Idle & Empty (Readable Full Text, Zero Clipping!) -->
+              <div
+                v-if="!searchQuery && !mobileSearchOpen"
+                class="pointer-events-none absolute inset-0 flex items-center overflow-hidden"
+                style="mask-image: linear-gradient(to right, black 82%, transparent 100%); -webkit-mask-image: linear-gradient(to right, black 82%, transparent 100%);"
+                aria-hidden="true"
+              >
+                <span class="mobile-search-glide inline-block whitespace-nowrap font-sans text-[11.5px] text-ink-muted">
+                  {{ settings.t('Search district or area...', 'Cari kecamatan atau area...') }}
+                </span>
+              </div>
+              <input
+                ref="mobileSearchInputRef"
+                v-model="searchQuery"
+                type="text"
+                autocomplete="off"
+                spellcheck="false"
+                :placeholder="mobileSearchOpen ? settings.t('Search district or area...', 'Cari kecamatan atau area...') : ''"
+                :aria-label="settings.t('Search mapped district or neighborhood', 'Cari kecamatan atau area terpetakan')"
+                class="w-full min-w-0 bg-transparent text-[13px] font-sans text-ink-primary placeholder:text-[12px] placeholder:text-ink-muted focus:outline-none select-text"
+                @focus="openMobileSearch()"
+                @keydown.enter.prevent="handleSearchEnter"
+              >
+            </div>
             <button
-              v-if="searchQuery || mobileSearchOpen"
+              v-if="searchQuery"
               type="button"
-              :aria-label="searchQuery ? 'Clear search' : 'Close search'"
-              class="w-6 h-6 rounded-full bg-white/[0.08] flex items-center justify-center text-ink-muted shrink-0 cursor-pointer"
-              @click="searchQuery ? (searchQuery = '', mobileSearchInputRef?.focus()) : (mobileSearchOpen = false)"
+              :aria-label="settings.t('Clear search text', 'Hapus teks pencarian')"
+              class="w-5 h-5 rounded-full bg-white/[0.08] flex items-center justify-center text-ink-muted shrink-0 cursor-pointer"
+              @click="searchQuery = ''; mobileSearchInputRef?.focus()"
             >
-              <X class="w-3.5 h-3.5" />
+              <X class="w-3 h-3" />
             </button>
           </div>
 
-          <!-- Settings Trigger (with EN/ID badge) -->
-          <button
-            type="button"
-            :aria-label="settings.settingsCopy.value.navTooltip"
-            class="relative w-9 h-9 rounded-full border border-white/15 bg-[#0D131C] flex items-center justify-center text-ink-secondary shrink-0 cursor-pointer"
-            @click="mobileNavMenuOpen = false; openMobileSettings()"
-          >
-            <Settings class="w-4 h-4" />
-            <span
-              class="absolute -bottom-0.5 -right-0.5 px-1 rounded-full border font-mono text-[7px] font-bold uppercase leading-[11px]"
-              :class="settings.isMapLight.value ? 'bg-emerald-50 border-emerald-600/50 text-emerald-700' : 'bg-[#102721] border-mint/50 text-mint'"
+          <!-- Other Navbar Controls Hidden During Active Search So Input Spans Full Navbar Width -->
+          <template v-if="!mobileSearchOpen">
+            <!-- Business Type Icon-Only Switcher Capsule (Coffee shop Live | Eatery Soon — mirrors Desktop) -->
+            <div class="flex items-center gap-0.5 p-0.5 rounded-full bg-[#0A0E14]/90 border border-white/[0.08] shrink-0">
+              <button
+                type="button"
+                :aria-label="settings.t('Coffee shop (Live)', 'Kedai kopi (Aktif)')"
+                :title="settings.t('Coffee shop · Live open-data coverage', 'Kedai kopi · Cakupan data terbuka aktif')"
+                class="inline-flex items-center justify-center w-8 h-8 rounded-full bg-mint text-[#071510] shadow-[0_0_12px_rgba(16,185,129,0.35)]"
+              >
+                <Coffee class="w-3.5 h-3.5 shrink-0" />
+              </button>
+
+              <button
+                type="button"
+                disabled
+                :aria-label="settings.t('Eatery (Coming soon)', 'Warung makan (Segera hadir)')"
+                :title="settings.t('Eatery · Coming soon in Phase 2', 'Warung makan · Segera hadir di Fase 2')"
+                class="relative inline-flex items-center justify-center w-8 h-8 rounded-full border border-dashed border-[#334155]/90 bg-white/[0.02] text-[#94A3B8] cursor-not-allowed"
+              >
+                <UtensilsCrossed class="w-3.5 h-3.5 opacity-70 shrink-0" />
+                <span
+                  class="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-signal-amber border border-[#0A0E14]"
+                  aria-hidden="true"
+                />
+              </button>
+            </div>
+
+            <!-- Mint Action Icon Button Positioned Right Beside the Hamburger Menu (Unified Mobile Navbar Pattern) -->
+            <button
+              type="button"
+              :aria-label="settings.t('About Ascend', 'Tentang Ascend')"
+              :title="settings.t('About Ascend', 'Tentang Ascend')"
+              class="w-8 h-8 rounded-full bg-mint text-[#071510] flex items-center justify-center shrink-0 shadow-[0_0_14px_rgba(16,185,129,0.4)] cursor-pointer"
+              @click="openAboutModal('labels')"
             >
-              {{ settings.locale.value }}
-            </span>
-          </button>
+              <BookOpen class="w-4 h-4" :stroke-width="2.2" />
+            </button>
 
-          <!-- Mint Action Icon Button Positioned Right Beside the Hamburger Menu (Unified Mobile Navbar Pattern) -->
-          <button
-            type="button"
-            :aria-label="settings.t('About Ascend', 'Tentang Ascend')"
-            :title="settings.t('About Ascend', 'Tentang Ascend')"
-            class="w-9 h-9 rounded-full bg-mint text-[#071510] flex items-center justify-center shrink-0 shadow-[0_0_16px_rgba(16,185,129,0.4)] cursor-pointer"
-            @click="mobileNavMenuOpen = false; openAboutModal('labels')"
-          >
-            <BookOpen class="w-4 h-4" :stroke-width="2.2" />
-          </button>
-
-          <!-- Mobile Map Hamburger Menu Button (Garis Tiga) -->
-          <button
-            type="button"
-            :aria-label="mobileNavMenuOpen ? settings.t('Close map menu', 'Tutup menu peta') : settings.t('Open map menu', 'Buka menu peta')"
-            :aria-expanded="mobileNavMenuOpen"
-            class="w-9 h-9 rounded-full border flex items-center justify-center shrink-0 transition-colors cursor-pointer"
-            :class="
-              mobileNavMenuOpen
-                ? 'border-mint bg-mint/15 text-mint'
-                : 'border-white/15 bg-[#0D131C] text-ink-primary'
-            "
-            @click="mobileNavMenuOpen = !mobileNavMenuOpen; mobileSearchOpen = false; mobilePicker = null"
-          >
-            <X v-if="mobileNavMenuOpen" class="w-4 h-4" :stroke-width="2.1" />
-            <Menu v-else class="w-4 h-4" :stroke-width="2.1" />
-          </button>
+            <!-- Mobile Map Hamburger Menu Button (Garis Tiga) -->
+            <button
+              type="button"
+              :aria-label="mobileNavMenuOpen ? settings.t('Close map menu', 'Tutup menu peta') : settings.t('Open map menu', 'Buka menu peta')"
+              :aria-expanded="mobileNavMenuOpen"
+              class="w-8 h-8 rounded-full border flex items-center justify-center shrink-0 transition-colors cursor-pointer"
+              :class="
+                mobileNavMenuOpen
+                  ? 'border-mint bg-mint/15 text-mint'
+                  : 'border-white/15 bg-[#0D131C] text-ink-primary'
+              "
+              @click="toggleMobileNavMenu()"
+            >
+              <X v-if="mobileNavMenuOpen" class="w-4 h-4" :stroke-width="2.1" />
+              <Menu v-else class="w-4 h-4" :stroke-width="2.1" />
+            </button>
+          </template>
         </div>
 
-        <!-- Mobile Map Glass Dropdown Menu -->
+        <!-- Mobile Map Glass Dropdown Menu (Back to Homepage, Shortlist, Settings, Calm Animations) -->
         <Transition
           enter-active-class="transition duration-200 ease-out"
           enter-from-class="opacity-0 -translate-y-2 scale-[0.98]"
@@ -4509,23 +4860,20 @@ const hoverTooltipStyle = computed(() => {
             <button
               type="button"
               class="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-white/[0.03] border border-white/[0.06] flex items-center justify-between gap-3 text-left text-ink-primary cursor-pointer"
-              @click="mobileNavMenuOpen = false; openAboutModal('limits')"
+              @click="mobileNavMenuOpen = false; openMobileSettings()"
             >
               <span class="inline-flex items-center gap-3">
-                <Info class="w-4 h-4 text-mint shrink-0" />
-                <span class="font-sans text-[13.5px] font-semibold">{{ settings.t('Good to know & Limits', 'Perlu diketahui & Batasan') }}</span>
+                <Settings class="w-4 h-4 text-mint shrink-0" />
+                <span class="font-sans text-[13.5px] font-semibold">{{ settings.settingsCopy.value.navTooltip }}</span>
               </span>
-              <ChevronRight class="w-3.5 h-3.5 text-ink-muted" />
-            </button>
-
-            <button
-              type="button"
-              class="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-white/[0.03] border border-white/[0.06] flex items-center justify-between gap-3 text-left text-ink-primary cursor-pointer"
-              @click="mobileNavMenuOpen = false; resetMapView()"
-            >
-              <span class="inline-flex items-center gap-3">
-                <RotateCcw class="w-4 h-4 text-mint shrink-0" />
-                <span class="font-sans text-[13.5px] font-semibold">{{ settings.t('Reset map view', 'Atur ulang tampilan peta') }}</span>
+              <span class="inline-flex items-center gap-1.5">
+                <span
+                  class="px-1.5 py-0.5 rounded-full border font-mono text-[9px] font-bold uppercase leading-none"
+                  :class="settings.isMapLight.value ? 'bg-emerald-50 border-emerald-600/40 text-emerald-700' : 'bg-[#102721] border-mint/50 text-mint'"
+                >
+                  {{ settings.locale.value }}
+                </span>
+                <ChevronRight class="w-3.5 h-3.5 text-ink-muted" />
               </span>
             </button>
 
@@ -4534,7 +4882,7 @@ const hoverTooltipStyle = computed(() => {
                 type="button"
                 role="switch"
                 :aria-checked="settings.calmMotion.value"
-                class="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-[#0A0F16] border border-white/10 flex items-center justify-between gap-3 cursor-pointer"
+                class="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-[#0D131C] border border-white/10 flex items-center justify-between gap-3 cursor-pointer"
                 @click="settings.setCalmMotion(!settings.calmMotion.value)"
               >
                 <span class="inline-flex items-center gap-2.5 text-left">
@@ -4545,10 +4893,10 @@ const hoverTooltipStyle = computed(() => {
                 </span>
                 <span
                   class="relative w-10 h-5 rounded-full transition-colors shrink-0"
-                  :class="settings.calmMotion.value ? 'bg-mint' : 'bg-white/15'"
+                  :class="settings.calmMotion.value ? 'bg-mint' : (settings.isMapLight.value ? 'bg-slate-300' : 'bg-white/15')"
                 >
                   <span
-                    class="absolute top-0.5 w-4 h-4 rounded-full bg-white shadow transition-transform"
+                    class="map-switch-knob absolute top-0.5 w-4 h-4 rounded-full bg-white shadow transition-transform"
                     :class="settings.calmMotion.value ? 'left-5' : 'left-0.5'"
                   />
                 </span>
@@ -4557,12 +4905,8 @@ const hoverTooltipStyle = computed(() => {
           </div>
         </Transition>
 
-        <!-- Mobile Search Autocomplete Backdrop + Results Sheet -->
+        <!-- Mobile Search Autocomplete Results Sheet (Full-Screen Backdrop Lives as Dedicated z-[54] Sibling Above!) -->
         <template v-if="mobileSearchOpen">
-          <div
-            class="pointer-events-auto fixed inset-0 top-[68px] -z-10 bg-black/50 backdrop-blur-[2px]"
-            @click="mobileSearchOpen = false"
-          />
           <div
             class="pointer-events-auto w-full max-h-[58svh] overflow-y-auto rounded-2xl bg-[#0E141D]/95 backdrop-blur-xl border border-white/15 shadow-[0_24px_60px_rgba(0,0,0,0.88)] p-3 space-y-3 select-text"
             @click.stop
@@ -4652,123 +4996,7 @@ const hoverTooltipStyle = computed(() => {
           </div>
         </template>
 
-        <!-- Row 2: Horizontal Scrollable Quick-Tool Chip Strip (hidden only when search or full guided sheet is open) -->
-        <div
-          v-if="!mobileSearchOpen && mobileSheetState !== 'full'"
-          class="pointer-events-auto flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5"
-        >
-          <!-- Area / District Filter Chip -->
-          <button
-            type="button"
-            class="h-9 px-3 rounded-full backdrop-blur-xl border flex items-center gap-1.5 shrink-0 font-sans text-[12.5px] font-medium transition-colors cursor-pointer shadow-md"
-            :class="
-              activeRegion.kind !== 'all' || mobilePicker === 'region'
-                ? 'bg-mint/20 border-mint/70 text-ink-primary'
-                : 'bg-[#111620]/95 border-white/15 text-ink-secondary'
-            "
-            @click="toggleMobilePicker('region')"
-          >
-            <MapPin class="w-3.5 h-3.5 shrink-0" :class="activeRegion.kind !== 'all' ? 'text-mint' : 'text-ink-muted'" />
-            <span class="max-w-[108px] truncate">{{ activeRegionLabel }}</span>
-            <ChevronDown class="w-3.5 h-3.5 text-ink-muted shrink-0" />
-          </button>
-
-          <!-- Data Layer Switcher Chip -->
-          <button
-            type="button"
-            class="h-9 px-3 rounded-full backdrop-blur-xl border flex items-center gap-1.5 shrink-0 font-sans text-[12.5px] font-medium transition-colors cursor-pointer shadow-md"
-            :class="
-              activeLayerId !== 'labels' || mobilePicker === 'layer'
-                ? 'bg-mint/20 border-mint/70 text-ink-primary'
-                : 'bg-[#111620]/95 border-white/15 text-ink-secondary'
-            "
-            @click="toggleMobilePicker('layer')"
-          >
-            <Layers class="w-3.5 h-3.5 shrink-0" :style="{ color: activeLayerMeta.accent }" />
-            <span>{{ activeLayerMeta.shortTitle }}</span>
-            <ChevronDown class="w-3.5 h-3.5 text-ink-muted shrink-0" />
-          </button>
-
-          <!-- Interactive Labels Legend / Filter Chip -->
-          <button
-            type="button"
-            class="h-9 px-3 rounded-full backdrop-blur-xl border flex items-center gap-1.5 shrink-0 font-sans text-[12.5px] font-medium transition-colors cursor-pointer shadow-md"
-            :class="
-              activeLabelFilter || mobilePicker === 'legend'
-                ? 'bg-mint/20 border-mint/70 text-ink-primary'
-                : 'bg-[#111620]/95 border-white/15 text-ink-secondary'
-            "
-            @click="toggleMobilePicker('legend')"
-          >
-            <span
-              class="w-2.5 h-2.5 rounded-full shrink-0"
-              :style="{
-                backgroundColor: activeLabelFilter ? MAP_LABEL_COPY[activeLabelFilter].color : '#10B981',
-              }"
-            />
-            <span>
-              {{ activeLabelFilter ? settings.labelText.value[activeLabelFilter].title : settings.t('Labels', 'Label') }}
-            </span>
-          </button>
-
-          <!-- 3D Buildings Toggle Chip -->
-          <button
-            type="button"
-            :aria-pressed="is3DMode"
-            class="h-9 px-3 rounded-full backdrop-blur-xl border flex items-center justify-center shrink-0 font-mono text-[11.5px] font-bold tracking-[0.05em] transition-colors cursor-pointer shadow-md"
-            :class="
-              is3DMode
-                ? 'bg-mint border-mint text-[#071510]'
-                : 'bg-[#111620]/95 border-white/15 text-ink-secondary'
-            "
-            @click="toggle3DMode"
-          >
-            3D
-          </button>
-
-          <!-- Basemap Style Switcher Chip -->
-          <button
-            type="button"
-            class="h-9 px-3 rounded-full backdrop-blur-xl border flex items-center gap-1.5 shrink-0 font-sans text-[12.5px] font-medium transition-colors cursor-pointer shadow-md"
-            :class="
-              mobilePicker === 'style'
-                ? 'bg-mint/20 border-mint/70 text-ink-primary'
-                : 'bg-[#111620]/95 border-white/15 text-ink-secondary'
-            "
-            @click="toggleMobilePicker('style')"
-          >
-            <span
-              class="w-3 h-3 rounded-full border border-white/30 shrink-0"
-              :style="
-                mapStyleId === 'bright'
-                  ? { background: 'linear-gradient(135deg, #BBF7D0, #99F6E4)' }
-                  : mapStyleId === 'bw'
-                    ? { background: 'linear-gradient(135deg, #F8FAFC, #CBD5E1)' }
-                    : mapStyleId === 'satellite'
-                      ? { background: 'linear-gradient(135deg, #596943, #1B3B4B)' }
-                      : { background: 'linear-gradient(135deg, #1E293B, #0B0F16)' }
-              "
-            />
-            <span>{{ localizedStyleOptions.find(s => s.id === mapStyleId)?.label }}</span>
-          </button>
-
-          <!-- Shortlist Quick Jump Chip -->
-          <button
-            type="button"
-            class="h-9 px-3 rounded-full backdrop-blur-xl border flex items-center gap-1.5 shrink-0 font-sans text-[12.5px] font-medium transition-colors cursor-pointer shadow-md"
-            :class="
-              mobileSheetState !== 'peek' && rightTab === 'shortlist'
-                ? 'bg-mint/20 border-mint/70 text-mint'
-                : 'bg-[#111620]/95 border-white/15 text-ink-primary'
-            "
-            @click="openShortlistTab"
-          >
-            <Bookmark class="w-3.5 h-3.5 text-mint shrink-0" />
-            <span>{{ settings.t('Shortlist', 'Daftar') }} ({{ shortlist.items.value.length }})</span>
-          </button>
-        </div>
-
-        <!-- Mobile Location Status Toast (GPS / IP / Outside Coverage) -->
+        <!-- Mobile Location Status Toast (GPS / IP / Outside Coverage — offset cleanly below fixed filter pills) -->
         <Transition
           enter-active-class="transition duration-200 ease-signal"
           enter-from-class="opacity-0 -translate-y-2"
@@ -4778,8 +5006,8 @@ const hoverTooltipStyle = computed(() => {
           leave-to-class="opacity-0 -translate-y-2"
         >
           <div
-            v-if="locationBanner && !mobileSearchOpen"
-            class="pointer-events-auto w-full rounded-2xl bg-[#111722]/95 backdrop-blur-xl border p-3.5 shadow-2xl space-y-2 select-text"
+            v-if="locationBanner && !mobileSearchOpen && !mobileNavMenuOpen"
+            class="pointer-events-auto mt-11 w-full rounded-2xl bg-[#111722]/95 backdrop-blur-xl border p-3.5 shadow-2xl space-y-2 select-text"
             :class="locationBanner.kind === 'error' ? 'border-signal-coral/45' : 'border-mint/45'"
           >
             <div class="flex items-start justify-between gap-2">
@@ -4831,12 +5059,12 @@ const hoverTooltipStyle = computed(() => {
         </Transition>
       </div>
 
-      <!-- M-MAP-2: Mobile Selected ~500m Counting Ring Indicator (Visible in Peek Mode) -->
+      <!-- M-MAP-2: Mobile Selected ~500m Counting Ring Indicator (Stacked cleanly above Left Legend pill & wide top Up bar) -->
       <div
-        v-if="selectedFeature && mobileSheetState === 'peek' && !mobileSearchOpen && !mobilePicker"
-        class="md:hidden pointer-events-none fixed left-3 right-[68px] bottom-[152px] z-20 flex items-center"
+        v-if="selectedFeature && mobileSheetState === 'peek' && !mobileSearchOpen && !mobilePicker && !mobileNavMenuOpen"
+        class="md:hidden pointer-events-none fixed left-3 right-[60px] bottom-[180px] z-20 flex items-center"
       >
-        <div class="inline-flex items-center gap-2 max-w-full px-3 py-1.5 rounded-full bg-[#10151E]/95 backdrop-blur-md border border-white/15 shadow-lg">
+        <div class="inline-flex items-center gap-2 max-w-full px-3 py-1.5 rounded-full bg-[#10151E]/95 backdrop-blur-md border border-white/15 shadow-[0_2px_10px_rgba(0,0,0,0.2)]">
           <span class="w-2 h-2 rounded-full bg-mint shrink-0" aria-hidden="true" />
           <span class="font-mono text-[10px] uppercase tracking-[0.09em] text-ink-primary truncate">
             {{ selectedFeature.properties.kecamatan || settings.t('Unnamed area', 'Area tanpa nama') }} · ~500 M
@@ -4844,303 +5072,423 @@ const hoverTooltipStyle = computed(() => {
         </div>
       </div>
 
-      <!-- M-MAP-3: Mobile Right-Edge Floating Controls (44x44 Touch Targets) -->
+      <!-- M-MAP-2B: Floating Bottom-Left Visual Map Legend Trigger (Always on left above bottom bar / wide top Up bar!) -->
       <div
-        v-if="mobileSheetState !== 'full' && !mobileSearchOpen && !mobilePicker"
-        class="md:hidden fixed right-3 z-20 flex flex-col gap-2 transition-all duration-300"
+        v-if="mobileSheetState === 'peek' && !mobileSearchOpen && !mobilePicker && !mobileNavMenuOpen"
+        class="md:hidden fixed left-3 z-20 transition-all duration-300"
+        :class="selectedFeature ? 'bottom-[138px]' : 'bottom-[74px]'"
+      >
+        <button
+          type="button"
+          :aria-label="settings.t('Open map labels legend', 'Buka legenda label peta')"
+          class="inline-flex items-center gap-2 h-9 rounded-full bg-[#10151E]/95 backdrop-blur-md border transition-all cursor-pointer shadow-[0_3px_12px_rgba(0,0,0,0.2)] active:scale-95"
+          :class="[
+            selectedFeature ? 'px-2.5' : 'px-3',
+            activeLabelFilter
+              ? 'border-mint/70 text-mint'
+              : 'border-white/15 text-ink-primary hover:border-mint/50',
+          ]"
+          @click="toggleMobilePicker('legend')"
+        >
+          <!-- Visual 4-Color Hex Pattern Mini Icon -->
+          <span class="grid grid-cols-2 gap-[2px] w-4 h-4 shrink-0" aria-hidden="true">
+            <span class="rounded-[2px] bg-[#10B981]" />
+            <span class="rounded-[2px] bg-[#D98A0C]" />
+            <span class="rounded-[2px] bg-[#CC3B3B]" />
+            <span class="rounded-[2px] bg-[#64748B]" />
+          </span>
+          <span class="font-mono text-[9.5px] font-bold uppercase tracking-[0.11em] whitespace-nowrap">
+            {{ selectedFeature ? settings.t('LABELS', 'LABEL') : settings.t('MAP LABELS', 'LABEL PETA') }}
+          </span>
+          <ChevronUp class="w-3.5 h-3.5 text-ink-muted shrink-0" />
+        </button>
+      </div>
+
+      <!-- M-MAP-3: Mobile Right-Edge Vertical Control Rail (+ | - | 3D | GPS | Reset | Map Style Swatch | RENT SOON) -->
+      <div
+        v-if="mobileSheetState !== 'full' && !mobileSearchOpen && !mobilePicker && !mobileNavMenuOpen"
+        class="md:hidden fixed right-3 z-20 flex items-end gap-2 transition-all duration-300"
         :class="
           mobileSheetState === 'half'
-            ? 'bottom-[calc(56svh+12px)]'
+            ? 'bottom-[calc(56svh+36px)]'
             : selectedFeature
-              ? 'bottom-[154px]'
-              : 'bottom-[104px]'
+              ? 'bottom-[138px]'
+              : 'bottom-[74px]'
         "
       >
-        <div class="flex flex-col items-center p-1 rounded-2xl bg-[#111620]/95 backdrop-blur-md border border-white/15 shadow-xl gap-1">
+        <!-- Mobile Rent Coming Soon Toast (Appears cleanly beside the RENT button) -->
+        <Transition
+          enter-active-class="transition duration-200 ease-signal"
+          enter-from-class="opacity-0 translate-x-2"
+          enter-to-class="opacity-100 translate-x-0"
+          leave-active-class="transition duration-150 ease-signal"
+          leave-from-class="opacity-100 translate-x-0"
+          leave-to-class="opacity-0 translate-x-2"
+        >
+          <div
+            v-if="rentNotice"
+            class="w-[228px] rounded-xl bg-[#121822]/95 backdrop-blur-md border border-signal-amber/40 p-3 shadow-2xl select-text"
+          >
+            <p class="font-mono text-[9px] font-bold uppercase tracking-[0.12em] text-signal-amber">
+              {{ settings.t('RENT LAYER · COMING SOON', 'LAPISAN SEWA · SEGERA HADIR') }}
+            </p>
+            <p class="mt-1 font-sans text-[11.5px] leading-snug text-ink-secondary">
+              {{ settings.t('Private lease-quote overlay launches in Phase 3 without scraping restricted listings.', 'Lapisan perbandingan sewa pribadi hadir pada Fase 3 tanpa mengambil listing terbatas.') }}
+            </p>
+          </div>
+        </Transition>
+
+        <div class="flex flex-col items-center p-[3px] rounded-[18px] bg-[#111620]/95 backdrop-blur-md border border-white/15 shadow-xl gap-0.5">
           <template v-if="mobileSheetState === 'peek'">
             <button
               type="button"
               aria-label="Zoom in"
-              class="w-10 h-10 rounded-xl hover:bg-white/[0.08] flex items-center justify-center text-ink-primary cursor-pointer"
+              class="w-8 h-8 rounded-xl hover:bg-white/[0.08] flex items-center justify-center text-ink-primary cursor-pointer"
               @click="zoomInMap"
             >
-              <Plus class="w-4 h-4" />
+              <Plus class="w-3.5 h-3.5" />
             </button>
             <button
               type="button"
               aria-label="Zoom out"
-              class="w-10 h-10 rounded-xl hover:bg-white/[0.08] flex items-center justify-center text-ink-primary cursor-pointer"
+              class="w-8 h-8 rounded-xl hover:bg-white/[0.08] flex items-center justify-center text-ink-primary cursor-pointer"
               @click="zoomOutMap"
             >
-              <Minus class="w-4 h-4" />
+              <Minus class="w-3.5 h-3.5" />
             </button>
-            <span class="w-6 h-px bg-white/10" aria-hidden="true" />
+
+            <!-- Dedicated 3D Buildings Toggle (Mirrors Desktop Left Rail) -->
+            <button
+              type="button"
+              aria-label="Toggle 3D buildings view"
+              :aria-pressed="is3DMode"
+              class="w-8 h-8 rounded-xl font-mono text-[10px] font-bold tracking-[0.04em] flex items-center justify-center transition-all cursor-pointer"
+              :class="
+                is3DMode
+                  ? 'bg-mint text-[#071510] shadow-[0_0_12px_rgba(16,185,129,0.4)]'
+                  : 'hover:bg-white/[0.08] text-ink-secondary hover:text-ink-primary'
+              "
+              @click="toggle3DMode"
+            >
+              3D
+            </button>
+
+            <span class="w-5 h-px bg-white/10 my-0.5" aria-hidden="true" />
           </template>
 
           <button
             type="button"
             :aria-label="settings.t('Use my current position', 'Gunakan posisi saya saat ini')"
-            class="w-10 h-10 rounded-xl flex items-center justify-center transition-colors cursor-pointer"
+            class="w-8 h-8 rounded-xl flex items-center justify-center transition-colors cursor-pointer"
             :class="userLocation ? 'bg-mint/20 text-mint' : 'text-mint/90 hover:bg-white/[0.08]'"
             @click="locateUserPosition(false)"
           >
-            <Loader2 v-if="locating" class="w-4 h-4 animate-spin text-mint" />
-            <LocateFixed v-else class="w-4 h-4" />
+            <Loader2 v-if="locating" class="w-3.5 h-3.5 animate-spin text-mint" />
+            <LocateFixed v-else class="w-3.5 h-3.5" />
           </button>
 
-          <button
-            v-if="mobileSheetState === 'peek'"
-            type="button"
-            :aria-label="settings.t('Reset map view', 'Atur ulang tampilan peta')"
-            class="w-10 h-10 rounded-xl hover:bg-white/[0.08] flex items-center justify-center text-ink-secondary cursor-pointer"
-            @click="resetMapView"
-          >
-            <RotateCcw class="w-4 h-4" />
-          </button>
+          <template v-if="mobileSheetState === 'peek'">
+            <button
+              type="button"
+              :aria-label="settings.t('Reset map view', 'Atur ulang tampilan peta')"
+              class="w-8 h-8 rounded-xl hover:bg-white/[0.08] flex items-center justify-center text-ink-secondary cursor-pointer"
+              @click="resetMapView"
+            >
+              <RotateCcw class="w-3.5 h-3.5" />
+            </button>
+
+            <span class="w-5 h-px bg-white/10 my-0.5" aria-hidden="true" />
+
+            <!-- Circular Basemap Style Switcher Swatch (Compact Mobile Proportion) -->
+            <button
+              type="button"
+              :aria-label="settings.t('Change map style', 'Ubah gaya peta')"
+              class="w-7 h-7 my-0.5 rounded-full p-[1.5px] border-2 transition-all cursor-pointer overflow-hidden shadow-sm"
+              :class="mobilePicker === 'style' ? 'border-mint scale-105' : 'border-white/30 hover:border-mint/70'"
+              @click="toggleMobilePicker('style')"
+            >
+              <span
+                class="w-full h-full rounded-full block relative overflow-hidden"
+                :style="
+                  mapStyleId === 'bright'
+                    ? { background: 'linear-gradient(135deg, #DCFCE7 0%, #F8FAFC 55%, #99F6E4 100%)' }
+                    : mapStyleId === 'bw'
+                      ? { background: 'linear-gradient(135deg, #F1F5F9 0%, #E2E8F0 55%, #CBD5E1 100%)' }
+                      : mapStyleId === 'satellite'
+                        ? { background: 'linear-gradient(135deg, #2D4A2E 0%, #596943 48%, #475338 74%, #1B3B4B 100%)' }
+                        : { background: 'linear-gradient(135deg, #151C28 0%, #0B0F16 58%, #122836 100%)' }
+                "
+              >
+                <span
+                  class="absolute inset-x-0 top-1/2 -translate-y-1/2 h-[2px] -rotate-12"
+                  :class="
+                    mapStyleId === 'bright' || mapStyleId === 'bw'
+                      ? 'map-style-light-road bg-white'
+                      : mapStyleId === 'satellite'
+                        ? 'bg-[#E2E8F0]/80'
+                        : 'bg-[#4C5B6E]/80'
+                  "
+                />
+                <span
+                  class="absolute inset-y-0 left-1/2 -translate-x-1/2 w-[2px] -rotate-12"
+                  :class="
+                    mapStyleId === 'bright' || mapStyleId === 'bw'
+                      ? 'map-style-light-road bg-white/90'
+                      : mapStyleId === 'satellite'
+                        ? 'bg-[#CBD5E1]/70'
+                        : 'bg-[#334155]/75'
+                  "
+                />
+              </span>
+            </button>
+
+            <span class="w-5 h-px bg-white/10 my-0.5" aria-hidden="true" />
+
+            <!-- RENT Coming Soon Button (Compact Mobile Proportion) -->
+            <button
+              type="button"
+              class="w-8 py-1 rounded-xl bg-white/[0.03] border border-dashed border-[#334155]/90 flex flex-col items-center justify-center gap-0.5 text-[#64748B] hover:border-[#64748B] transition-colors cursor-pointer"
+              :title="settings.t('Rent layer launches in Phase 3', 'Lapisan sewa hadir pada Fase 3')"
+              @click="triggerRentNotice"
+            >
+              <Tag class="w-3 h-3" />
+              <span class="font-mono text-[6.5px] tracking-[0.08em] uppercase leading-none">{{ settings.t('RENT', 'SEWA') }}</span>
+              <span class="font-mono text-[6px] font-bold tracking-[0.04em] uppercase text-signal-amber leading-none">
+                {{ settings.t('SOON', 'SEGERA') }}
+              </span>
+            </button>
+          </template>
         </div>
       </div>
 
-      <!-- M-MAP-3B: Floating Open-Data Attribution Whisper Above Bottom Bar / Peek Card -->
-      <div
-        v-if="mobileSheetState === 'peek' && !mobileSearchOpen && !mobilePicker"
-        class="md:hidden pointer-events-none fixed inset-x-0 z-20 px-4 text-center transition-all duration-300"
-        :class="selectedFeature ? 'bottom-[114px]' : 'bottom-[68px]'"
-      >
-        <p
-          class="inline-block max-w-full px-2.5 py-0.5 rounded-full font-mono text-[8.5px] leading-[1.35] tracking-[0.04em] truncate"
-          :class="
-            settings.isMapLight.value && !isSatelliteBasemap
-              ? 'bg-white/80 text-slate-700 border border-slate-300/60'
-              : 'bg-[#090D14]/70 text-[#CBD5E1]/90 backdrop-blur-sm'
-          "
-        >
-          <template v-if="isSatelliteBasemap">Esri · </template>
-          OpenFreeMap · OpenMapTiles · © OpenStreetMap · Overture Maps · WorldPop
-        </p>
-      </div>
-
-      <!-- M-MAP-4A: Clean 3-Tab Mobile Bottom Navigation Bar (Map | Shortlist | Legend) When No Area Is Expanded -->
+      <!-- M-MAP-4A: Rounded Desktop-Mirrored Mobile Bottom Bar (AREA | SHORTLIST 0/10 | ASK ASCEND SOON, Soft Shadow) -->
       <nav
         v-if="mobileSheetState === 'peek' && !selectedFeature"
         aria-label="Mobile map navigation"
-        class="md:hidden fixed inset-x-0 bottom-0 z-30 bg-[#0D121A]/95 backdrop-blur-xl border-t border-white/15 shadow-[0_-14px_44px_rgba(0,0,0,0.72)]"
-        style="padding-bottom: env(safe-area-inset-bottom);"
+        class="md:hidden fixed inset-x-0 bottom-0 z-30 rounded-t-[24px] bg-[#10151E]/95 backdrop-blur-xl border-t border-white/15 shadow-[0_-6px_20px_rgba(0,0,0,0.22)]"
+        style="padding-bottom: max(12px, env(safe-area-inset-bottom));"
       >
-        <div class="grid grid-cols-3 h-[60px] px-2 items-center">
+        <div role="tablist" aria-label="Mobile map views" class="flex items-center gap-1.5 px-3 pt-3">
           <button
             type="button"
-            class="h-11 rounded-2xl flex items-center justify-center gap-1.5 font-sans text-[13px] font-semibold transition-colors cursor-pointer"
-            :class="
-              !mobilePicker
-                ? 'bg-mint/15 text-mint'
-                : 'text-ink-secondary hover:text-ink-primary'
-            "
-            @click="mobilePicker = null; mobileSearchOpen = false; mobileNavMenuOpen = false"
+            role="tab"
+            :aria-selected="rightTab === 'area'"
+            class="h-9 px-3.5 rounded-full font-mono text-[10px] font-bold uppercase tracking-[0.11em] transition-all cursor-pointer shrink-0 bg-mint text-[#071510] shadow-[0_0_14px_rgba(16,185,129,0.28)]"
+            @click="openMobileAreaSheet('half')"
           >
-            <MapIcon class="w-4 h-4 shrink-0" />
-            <span>{{ settings.t('Map', 'Peta') }}</span>
+            {{ settings.t('AREA', 'AREA') }}
           </button>
 
           <button
             type="button"
-            class="h-11 rounded-2xl flex items-center justify-center gap-1.5 font-sans text-[13px] font-semibold text-ink-secondary hover:text-ink-primary transition-colors cursor-pointer"
+            role="tab"
+            :aria-selected="rightTab === 'shortlist'"
+            class="h-9 px-3 rounded-full font-mono text-[10px] font-bold uppercase tracking-[0.07em] transition-all cursor-pointer shrink-0 bg-[#121822] border border-white/15 text-ink-secondary hover:text-ink-primary hover:border-white/30"
             @click="openShortlistTab"
           >
-            <Bookmark class="w-4 h-4 shrink-0" :class="shortlist.items.value.length > 0 ? 'text-mint' : ''" />
-            <span>{{ settings.t('Shortlist', 'Daftar') }}</span>
-            <span
-              v-if="shortlist.items.value.length > 0"
-              class="min-w-[18px] h-[18px] px-1 rounded-full bg-mint text-[#071510] font-mono text-[9.5px] font-bold inline-flex items-center justify-center leading-none"
-            >
-              {{ shortlist.items.value.length }}
-            </span>
+            {{ settings.t('SHORTLIST', 'DAFTAR') }} {{ shortlist.items.value.length }}/{{ shortlist.maxItems }}
           </button>
 
           <button
             type="button"
-            class="h-11 rounded-2xl flex items-center justify-center gap-1.5 font-sans text-[13px] font-semibold transition-colors cursor-pointer"
-            :class="
-              mobilePicker === 'legend'
-                ? 'bg-mint/15 text-mint'
-                : 'text-ink-secondary hover:text-ink-primary'
-            "
-            @click="toggleMobilePicker('legend')"
+            role="tab"
+            :aria-selected="rightTab === 'ask'"
+            class="flex-1 min-w-0 h-9 px-2.5 rounded-full border border-dashed border-[#334155] bg-white/[0.02] hover:border-[#64748B] font-mono text-[9px] uppercase tracking-[0.06em] text-[#94A3B8] transition-all cursor-pointer inline-flex items-center justify-center gap-1.5"
+            @click="openAskTab"
           >
-            <List class="w-4 h-4 shrink-0" />
-            <span>{{ settings.t('Legend', 'Legenda') }}</span>
+            <span class="truncate">{{ settings.t('ASK ASCEND', 'TANYA ASCEND') }}</span>
+            <span class="px-1.5 py-0.5 rounded bg-signal-amber/15 font-mono text-[7.5px] font-bold tracking-[0.06em] text-signal-amber shrink-0">
+              {{ settings.t('SOON', 'SEGERA') }}
+            </span>
           </button>
         </div>
       </nav>
 
-      <!-- M-MAP-4B: Native Mobile Bottom Sheet (Selected Peek Card | Half | Full 4-Step Guided Sheet) -->
+      <!-- M-MAP-4B: Native Mobile Bottom Sheet (Swipe Up = Open, Swipe Down = Close + Wide Contrasting Top Bar) -->
       <section
         v-else
         aria-label="Mobile area inspector and shortlist"
-        class="md:hidden fixed inset-x-0 bottom-0 z-30 flex flex-col rounded-t-[24px] bg-[#10151E]/95 backdrop-blur-xl border-t border-white/15 shadow-[0_-18px_60px_rgba(0,0,0,0.78)] transition-[height] duration-300 ease-signal select-text overflow-hidden"
-        :class="
+        class="md:hidden fixed inset-x-0 bottom-0 z-30 flex flex-col rounded-t-[24px] bg-[#10151E]/95 backdrop-blur-xl border-t border-white/15 shadow-[0_-6px_20px_rgba(0,0,0,0.22)] select-text overflow-visible"
+        :class="[
+          mobileSheetDragging ? 'transition-none' : 'transition-[height,transform] duration-300 ease-signal',
           mobileSheetState === 'full'
-            ? 'h-[calc(100svh-72px)]'
+            ? 'h-[calc(100svh-100px)]'
             : mobileSheetState === 'half'
               ? 'h-[56svh]'
-              : 'h-auto'
-        "
+              : 'h-auto',
+        ]"
+        :style="mobileSheetDragY !== 0 ? { transform: `translate3d(0, ${mobileSheetDragY.toFixed(1)}px, 0)` } : undefined"
+        @touchstart.passive="onMobileSheetTouchStart"
+        @touchmove="onMobileSheetTouchMove"
+        @touchend="onMobileSheetTouchEnd"
+        @touchcancel="onMobileSheetTouchCancel"
+        @wheel.passive="onMobileSheetWheel"
       >
-        <!-- Tactile Grab Handle Bar -->
+        <!-- Wide Contrasting Top-Edge Expand (^) / Collapse (v) Bar Spanning Across the Description Card -->
         <button
           type="button"
-          :aria-label="mobileSheetState === 'peek' ? 'Expand area details' : mobileSheetState === 'half' ? 'Expand to full screen' : 'Collapse panel'"
-          class="w-full pt-2.5 pb-1.5 flex items-center justify-center shrink-0 cursor-pointer"
-          @click="mobileSheetState === 'peek' ? (rightTab = 'area', mobileSheetState = 'full') : cycleMobileSheetSize()"
+          :aria-label="
+            mobileSheetState === 'peek'
+              ? settings.t('Open full area details', 'Buka detail area lengkap')
+              : settings.t('Collapse to map preview', 'Ciutkan ke pratinjau peta')
+          "
+          :title="
+            mobileSheetState === 'peek'
+              ? settings.t('Expand details', 'Buka detail')
+              : settings.t('Collapse panel', 'Ciutkan panel')
+          "
+          class="mobile-sheet-toggle-bar touch-none absolute -top-[27px] left-5 right-5 h-[28px] rounded-t-2xl backdrop-blur-xl border-t border-x flex items-center justify-center transition-colors cursor-pointer z-10"
+          @click="
+            !sheetTouchSuppressClick && (
+              mobileSheetState === 'peek'
+                ? openMobileAreaSheet('full')
+                : (mobileSheetState = 'peek')
+            )
+          "
         >
-          <span class="w-11 h-1.5 rounded-full bg-white/25" aria-hidden="true" />
+          <ChevronUp v-if="mobileSheetState === 'peek'" class="w-4 h-4" :stroke-width="2.6" />
+          <ChevronDown v-else class="w-4 h-4" :stroke-width="2.6" />
         </button>
 
-        <!-- SELECTED PEEK CARD: Matches High-Fidelity Screen 5 (Hex + Kecamatan + Badge + 1-Line Meaning + Circular Expand Button) -->
-        <div
-          v-if="mobileSheetState === 'peek' && selectedFeature"
-          class="px-4 pt-0.5"
-          style="padding-bottom: max(14px, env(safe-area-inset-bottom));"
-        >
-          <div class="flex items-center justify-between gap-3">
-            <button
-              type="button"
-              class="flex items-center gap-3 min-w-0 flex-1 text-left cursor-pointer"
-              @click="rightTab = 'area'; mobileSheetState = 'full'"
-            >
-              <div class="shrink-0">
-                <MapHexBadge :label="selectedFeature.properties.label" size="md" />
-              </div>
-              <div class="min-w-0 flex-1">
-                <div class="flex items-center gap-1.5 min-w-0 flex-wrap">
-                  <span class="font-editorial font-semibold text-[18px] text-ink-primary leading-tight truncate">
-                    {{ selectedFeature.properties.kecamatan || settings.t('Unnamed area', 'Area tanpa nama') }}
-                  </span>
-                  <UiLabelBadge :label="selectedFeature.properties.label" size="sm" uppercase class="shrink-0" />
-                  <span
-                    v-if="selectedFeature.properties.confidence === 'low'"
-                    class="inline-flex items-center px-1.5 py-0.5 rounded-full border border-dashed border-[#94A3B8]/60 font-mono text-[8px] font-bold uppercase text-[#CBD5E1] shrink-0"
-                  >
-                    {{ settings.t('LOW', 'RENDAH') }}
-                  </span>
+        <!-- Inner Rounded Clip Shell (Preserves rounded-t-[24px] clipping while allowing top tab above) -->
+        <div class="flex-1 min-h-0 flex flex-col rounded-t-[24px] overflow-hidden">
+          <!-- SELECTED PEEK CARD: Clean Highlight Bar With Right Exit (x) Button + Swipe-Up Gesture -->
+          <div
+            v-if="mobileSheetState === 'peek' && selectedFeature"
+            class="px-4 pt-3.5 touch-none"
+            style="padding-bottom: max(14px, env(safe-area-inset-bottom));"
+          >
+            <div class="flex items-center justify-between gap-2.5">
+              <button
+                type="button"
+                class="flex items-center gap-3 min-w-0 flex-1 text-left cursor-pointer"
+                @click="!sheetTouchSuppressClick && openMobileAreaSheet('full')"
+              >
+                <div class="shrink-0">
+                  <MapHexBadge :label="selectedFeature.properties.label" size="md" />
                 </div>
-                <p class="mt-0.5 font-sans text-[12px] leading-snug text-ink-secondary line-clamp-2">
-                  {{ settings.labelText.value[selectedFeature.properties.label].headlineDescription }}
-                </p>
-              </div>
-            </button>
-
-            <button
-              type="button"
-              :aria-label="settings.t('Open full area details', 'Buka detail area lengkap')"
-              class="w-10 h-10 rounded-full bg-white/[0.08] border border-white/15 hover:border-mint/60 flex items-center justify-center text-ink-primary shrink-0 transition-colors cursor-pointer"
-              @click="rightTab = 'area'; mobileSheetState = 'full'"
-            >
-              <ChevronUp class="w-4 h-4" />
-            </button>
-          </div>
-        </div>
-
-        <!-- EXPANDED GUIDED AREA SHEET (4-Step Sticky Header + Stepper Rail + Sticky Footer — Zero Redundant Double Header!) -->
-        <template v-else-if="rightTab === 'area' && selectedFeature">
-          <div class="flex-1 min-h-0 flex flex-col overflow-hidden">
-            <MapAreaPanel
-              :feature="selectedFeature"
-              :saved="selectedSaved"
-              :limit-reached="limitNotice"
-              :storage-available="shortlist.storageAvailable.value"
-              :distance-km="selectedDistanceKm"
-              :has-user-location="Boolean(userLocation)"
-              :locating-user="locating"
-              :route-visible="routeVisible"
-              :route-loading="routeLoading"
-              :travel-mode="travelMode"
-              :routes-by-mode="routesByMode"
-              :mobile-guided="true"
-              @back="selectArea(null, false)"
-              @collapse="mobileSheetState = 'peek'"
-              @toggle-shortlist="handleToggleShortlist"
-              @open-ask="openAskTab"
-              @request-location="locateUserPosition(true)"
-              @toggle-route="handleToggleRoute"
-              @select-travel-mode="handleSelectTravelMode"
-              @open-about="openAboutModal('limits')"
-            />
-          </div>
-        </template>
-
-        <!-- EXPANDED UTILITY TABS (Shortlist | Ask Ascend | Empty Quick-Jump) -->
-        <template v-else>
-          <div class="shrink-0 flex items-center justify-between gap-2 px-3.5 pb-2.5 border-b border-white/10 bg-[#0D121A]/90">
-            <div role="tablist" aria-label="Mobile map views" class="flex items-center gap-1.5 min-w-0 flex-1 overflow-x-auto no-scrollbar">
-              <button
-                type="button"
-                role="tab"
-                :aria-selected="rightTab === 'area'"
-                class="h-8 px-3 rounded-full font-mono text-[10px] font-bold uppercase tracking-[0.09em] shrink-0 cursor-pointer"
-                :class="
-                  rightTab === 'area'
-                    ? 'bg-mint text-[#071510]'
-                    : 'bg-[#121822] border border-white/15 text-ink-secondary'
-                "
-                @click="rightTab = 'area'"
-              >
-                {{ settings.t('AREA', 'AREA') }}
+                <div class="min-w-0 flex-1">
+                  <div class="flex items-center gap-1.5 min-w-0 flex-wrap">
+                    <span class="font-editorial font-semibold text-[17.5px] text-ink-primary leading-tight truncate">
+                      {{ selectedFeature.properties.kecamatan || settings.t('Unnamed area', 'Area tanpa nama') }}
+                    </span>
+                    <UiLabelBadge :label="selectedFeature.properties.label" size="sm" uppercase class="shrink-0" />
+                    <span
+                      v-if="selectedFeature.properties.confidence === 'low'"
+                      class="inline-flex items-center px-1.5 py-0.5 rounded-full border border-dashed border-[#94A3B8]/60 font-mono text-[8px] font-bold uppercase text-[#CBD5E1] shrink-0"
+                    >
+                      {{ settings.t('LOW', 'RENDAH') }}
+                    </span>
+                  </div>
+                  <p class="mt-0.5 font-sans text-[12px] leading-snug text-ink-secondary line-clamp-2">
+                    {{ settings.labelText.value[selectedFeature.properties.label].headlineDescription }}
+                  </p>
+                </div>
               </button>
 
+              <!-- Standalone Exit/Deselect Hexagon Button (X) in Original Right Slot -->
               <button
                 type="button"
-                role="tab"
-                :aria-selected="rightTab === 'shortlist'"
-                class="h-8 px-3 rounded-full font-mono text-[10px] font-bold uppercase tracking-[0.07em] shrink-0 cursor-pointer"
-                :class="
-                  rightTab === 'shortlist'
-                    ? 'bg-mint text-[#071510]'
-                    : 'bg-[#121822] border border-white/15 text-ink-secondary'
-                "
-                @click="rightTab = 'shortlist'"
+                :aria-label="settings.t('Clear selected area', 'Batalkan pilihan area')"
+                :title="settings.t('Close highlight', 'Tutup pilihan')"
+                class="w-9 h-9 rounded-full bg-[#121822] border border-white/15 hover:bg-white/[0.12] flex items-center justify-center text-ink-secondary hover:text-ink-primary transition-colors cursor-pointer shrink-0"
+                @click="selectArea(null, false)"
               >
-                {{ settings.t('SHORTLIST', 'DAFTAR') }} {{ shortlist.items.value.length }}/{{ shortlist.maxItems }}
-              </button>
-
-              <button
-                type="button"
-                role="tab"
-                :aria-selected="rightTab === 'ask'"
-                class="h-8 px-2.5 rounded-full border border-dashed font-mono text-[9.5px] uppercase tracking-[0.06em] inline-flex items-center gap-1 shrink-0 cursor-pointer"
-                :class="
-                  rightTab === 'ask'
-                    ? 'bg-white/[0.08] border-[#94A3B8]/70 text-[#E2E8F0]'
-                    : 'bg-white/[0.02] border-[#334155] text-[#94A3B8]'
-                "
-                @click="rightTab = 'ask'"
-              >
-                <span>{{ settings.t('ASK', 'TANYA') }}</span>
-                <span class="px-1 py-0.5 rounded bg-signal-amber/15 font-mono text-[7.5px] font-bold text-signal-amber">
-                  {{ settings.t('SOON', 'SEGERA') }}
-                </span>
+                <X class="w-4 h-4" :stroke-width="2.3" />
               </button>
             </div>
+          </div>
 
-            <div class="flex items-center gap-1 shrink-0">
-              <button
-                type="button"
-                :aria-label="mobileSheetState === 'half' ? 'Expand sheet to full height' : 'Shrink sheet to half height'"
-                class="w-8 h-8 rounded-full bg-white/[0.06] border border-white/10 flex items-center justify-center text-ink-secondary cursor-pointer"
-                @click="mobileSheetState = mobileSheetState === 'half' ? 'full' : 'half'"
-              >
-                <ChevronUp v-if="mobileSheetState === 'half'" class="w-4 h-4" />
-                <ChevronDown v-else class="w-4 h-4" />
-              </button>
+          <!-- EXPANDED GUIDED AREA SHEET (4-Step Sticky Header + Stepper Rail + Sticky Footer — Collapse v Lives on Top Tab!) -->
+          <template v-else-if="rightTab === 'area' && selectedFeature">
+            <div class="flex-1 min-h-0 flex flex-col overflow-hidden">
+              <MapAreaPanel
+                :feature="selectedFeature"
+                :saved="selectedSaved"
+                :limit-reached="limitNotice"
+                :storage-available="shortlist.storageAvailable.value"
+                :distance-km="selectedDistanceKm"
+                :has-user-location="Boolean(userLocation)"
+                :locating-user="locating"
+                :route-visible="routeVisible"
+                :route-loading="routeLoading"
+                :travel-mode="travelMode"
+                :routes-by-mode="routesByMode"
+                :mobile-guided="true"
+                @back="selectArea(null, false)"
+                @collapse="mobileSheetState = 'peek'"
+                @toggle-shortlist="handleToggleShortlist"
+                @open-ask="openAskTab"
+                @request-location="locateUserPosition(true)"
+                @toggle-route="handleToggleRoute"
+                @select-travel-mode="handleSelectTravelMode"
+                @open-about="openAboutModal('limits')"
+              />
+            </div>
+          </template>
+
+          <!-- EXPANDED UTILITY TABS (Shortlist | Ask Ascend | Empty Quick-Jump — Mirrors Desktop 3-Tab Header) -->
+          <template v-else>
+            <div class="shrink-0 flex items-center justify-between gap-2 px-3.5 py-3 border-b border-white/10 bg-[#0D121A]/90">
+              <div role="tablist" aria-label="Mobile map views" class="flex items-center gap-1.5 min-w-0 flex-1 overflow-x-auto no-scrollbar">
+                <button
+                  type="button"
+                  role="tab"
+                  :aria-selected="rightTab === 'area'"
+                  class="h-8 px-3 rounded-full font-mono text-[10px] font-bold uppercase tracking-[0.09em] shrink-0 cursor-pointer"
+                  :class="
+                    rightTab === 'area'
+                      ? 'bg-mint text-[#071510]'
+                      : 'bg-[#121822] border border-white/15 text-ink-secondary'
+                  "
+                  @click="rightTab = 'area'"
+                >
+                  {{ settings.t('AREA', 'AREA') }}
+                </button>
+
+                <button
+                  type="button"
+                  role="tab"
+                  :aria-selected="rightTab === 'shortlist'"
+                  class="h-8 px-3 rounded-full font-mono text-[10px] font-bold uppercase tracking-[0.07em] shrink-0 cursor-pointer"
+                  :class="
+                    rightTab === 'shortlist'
+                      ? 'bg-mint text-[#071510]'
+                      : 'bg-[#121822] border border-white/15 text-ink-secondary'
+                  "
+                  @click="rightTab = 'shortlist'"
+                >
+                  {{ settings.t('SHORTLIST', 'DAFTAR') }} {{ shortlist.items.value.length }}/{{ shortlist.maxItems }}
+                </button>
+
+                <button
+                  type="button"
+                  role="tab"
+                  :aria-selected="rightTab === 'ask'"
+                  class="h-8 px-2.5 rounded-full border border-dashed font-mono text-[9.5px] uppercase tracking-[0.06em] inline-flex items-center gap-1 shrink-0 cursor-pointer"
+                  :class="
+                    rightTab === 'ask'
+                      ? 'bg-white/[0.08] border-[#94A3B8]/70 text-[#E2E8F0]'
+                      : 'bg-white/[0.02] border-[#334155] text-[#94A3B8]'
+                  "
+                  @click="rightTab = 'ask'"
+                >
+                  <span>{{ settings.t('ASK ASCEND', 'TANYA ASCEND') }}</span>
+                  <span class="px-1 py-0.5 rounded bg-signal-amber/15 font-mono text-[7.5px] font-bold text-signal-amber">
+                    {{ settings.t('SOON', 'SEGERA') }}
+                  </span>
+                </button>
+              </div>
+
               <button
                 type="button"
                 aria-label="Minimize sheet to map"
-                class="w-8 h-8 rounded-full bg-white/[0.06] border border-white/10 flex items-center justify-center text-ink-secondary cursor-pointer"
+                class="w-8 h-8 rounded-full bg-white/[0.06] border border-white/10 flex items-center justify-center text-ink-secondary cursor-pointer shrink-0"
                 @click="mobileSheetState = 'peek'"
               >
                 <X class="w-4 h-4" />
               </button>
             </div>
-          </div>
 
           <!-- Sheet Body Content -->
           <div class="flex-1 min-h-0 flex flex-col overflow-hidden" style="padding-bottom: env(safe-area-inset-bottom);">
@@ -5228,9 +5576,10 @@ const hoverTooltipStyle = computed(() => {
               >
                 <span>{{ settings.t('Spotlight live Opportunity spots now', 'Sorot area Peluang aktif sekarang') }}</span>
               </button>
+              </div>
             </div>
-          </div>
-        </template>
+          </template>
+        </div>
       </section>
 
       <!-- M-MAP-5: Native Mobile Bottom-Sheet Pickers (Region | Data Layers | Labels Legend | Map Styles) -->

@@ -252,10 +252,10 @@ onBeforeUnmount(() => {
             </div>
           </div>
 
-          <!-- 6 Horizontal Pill Tabs with Clean Spacing -->
-          <div class="shrink-0 px-6 py-3.5 bg-[#0C1119] border-b border-white/10">
+          <!-- 6 Horizontal Pill Tabs with Clean Spacing (Zero visible scrollbar on mobile) -->
+          <div class="shrink-0 px-5 md:px-6 py-3 md:py-3.5 bg-[#0C1119] border-b border-white/10">
             <div
-              class="flex items-center gap-1.5 overflow-x-auto pb-0.5"
+              class="mobile-no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-0.5"
               role="tablist"
               aria-label="About Ascend sections"
             >
@@ -278,9 +278,9 @@ onBeforeUnmount(() => {
             </div>
           </div>
 
-          <!-- Scrollable Tab Body -->
+          <!-- Scrollable Tab Body (Zero visible scrollbar on mobile; desktop scrollbar untouched) -->
           <div
-            class="flex-1 overflow-y-auto px-6 py-5 space-y-5 text-[13.5px] leading-[1.65] text-ink-secondary"
+            class="mobile-no-scrollbar flex-1 overflow-y-auto px-5 md:px-6 py-4 md:py-5 space-y-5 text-[13.5px] leading-[1.65] text-ink-secondary"
             :class="props.lightMode ? 'light-mode-scroll' : ''"
           >
             <!-- TAB 1: LABELS -->
@@ -636,9 +636,9 @@ onBeforeUnmount(() => {
             </template>
           </div>
 
-          <!-- Unified Footer (Disclaimer + Privacy Line + Mint Back CTA + ESC TO CLOSE) -->
-          <div class="shrink-0 px-6 py-4 bg-[#0B1017] border-t border-white/10 space-y-3">
-            <div class="space-y-1 text-[11.5px] leading-[1.55] text-ink-muted">
+          <!-- Unified Footer (Mobile: clean full-width "Oke, I understand" CTA; Desktop: Disclaimer + Back CTA + ESC untouched) -->
+          <div class="shrink-0 px-5 py-3.5 md:px-6 md:py-4 bg-[#0B1017] border-t border-white/10 md:space-y-3">
+            <div class="hidden md:block space-y-1 text-[11.5px] leading-[1.55] text-ink-muted">
               <p>
                 Estimate based on open data. Not financial advice. Check zoning and permits with official sources before signing a lease.
               </p>
@@ -647,17 +647,18 @@ onBeforeUnmount(() => {
               </p>
             </div>
 
-            <div class="flex items-center justify-between gap-3 pt-1">
+            <div class="flex items-center justify-between gap-3 md:pt-1">
               <button
                 type="button"
-                class="btn-mint h-10 px-5 text-[13px] font-bold shadow-[0_0_20px_rgba(16,185,129,0.35)] cursor-pointer"
+                class="btn-mint w-full md:w-auto h-11 md:h-10 px-5 text-[13.5px] md:text-[13px] font-bold justify-center shadow-[0_0_20px_rgba(16,185,129,0.35)] cursor-pointer"
                 @click="emit('close')"
               >
-                <ArrowLeft class="w-4 h-4" />
-                <span>{{ closeLabel }}</span>
+                <ArrowLeft class="hidden md:inline-block w-4 h-4" />
+                <span class="md:hidden">Oke, I understand</span>
+                <span class="hidden md:inline">{{ closeLabel }}</span>
               </button>
 
-              <span class="font-mono text-[9.5px] uppercase tracking-[0.14em] text-ink-muted">
+              <span class="hidden md:inline font-mono text-[9.5px] uppercase tracking-[0.14em] text-ink-muted">
                 ESC TO CLOSE
               </span>
             </div>
@@ -667,3 +668,18 @@ onBeforeUnmount(() => {
     </Transition>
   </Teleport>
 </template>
+
+<style scoped>
+@media (max-width: 767px) {
+  .mobile-no-scrollbar {
+    scrollbar-width: none !important;
+    -ms-overflow-style: none !important;
+  }
+
+  .mobile-no-scrollbar::-webkit-scrollbar {
+    display: none !important;
+    width: 0 !important;
+    height: 0 !important;
+  }
+}
+</style>

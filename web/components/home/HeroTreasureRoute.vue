@@ -18,6 +18,116 @@ const emit = defineEmits<{
 
 const settings = useAscendSettings()
 const xHovered = ref(false)
+const isBoosted = computed(() => props.energized || xHovered.value)
+
+const trailPathRef = ref<SVGPathElement | null>(null)
+const dashPathRef = ref<SVGPathElement | null>(null)
+const xRingRef = ref<SVGCircleElement | null>(null)
+
+// Smooth 60fps RAF-driven scout comet + Web Animations playbackRate speed-up
+// Works seamlessly on BOTH Desktop mouse hover and Mobile finger-sensor hover without SMIL glitches!
+const scoutVisible = ref(false)
+const scoutX = ref(14)
+const scoutY = ref(78)
+const scout2X = ref(14)
+const scout2Y = ref(78)
+const boostMix = ref(0)
+
+let rafId: number | null = null
+let lastTs = 0
+let scoutPhase = 0
+let cycleStartTs = 0
+let currentDashRate = 1
+let reducedMotion = false
+
+function resetCycleClock() {
+  cycleStartTs = typeof performance !== 'undefined' ? performance.now() : 0
+  scoutPhase = 0
+  scoutVisible.value = false
+}
+
+function tickTrailEnergy(now: number) {
+  rafId = null
+  if (reducedMotion) return
+
+  const dt = lastTs > 0 ? Math.min(0.06, Math.max(0.004, (now - lastTs) / 1000)) : 1 / 60
+  lastTs = now
+
+  const boosted = isBoosted.value && props.cyclePhase === 'enter'
+  const isCalm = settings.calmMotion.value
+
+  // Smoothly ramp boost energy [0..1] for instant tactile feedback without snapping
+  const targetBoost = boosted ? 1 : 0
+  boostMix.value += (targetBoost - boostMix.value) * Math.min(1, dt * 8.5)
+
+  // 1. Smoothly accelerate/decelerate the marching dashed route via Web Animations playbackRate
+  const targetDashRate = boosted ? (isCalm ? 2.2 : 3.8) : 1
+  currentDashRate += (targetDashRate - currentDashRate) * Math.min(1, dt * 7.5)
+  const dashAnims = dashPathRef.value?.getAnimations?.()
+  if (dashAnims && dashAnims.length > 0) {
+    for (const anim of dashAnims) {
+      if (Math.abs((anim.playbackRate || 1) - currentDashRate) > 0.02) {
+        anim.playbackRate = currentDashRate
+      }
+    }
+  }
+
+  // Also gently speed up the spinning amber astrolabe ring around X when energized
+  const ringAnims = xRingRef.value?.getAnimations?.()
+  if (ringAnims && ringAnims.length > 0) {
+    const targetRingRate = boosted ? 2.6 : 1
+    for (const anim of ringAnims) {
+      if (Math.abs((anim.playbackRate || 1) - targetRingRate) > 0.05) {
+        anim.playbackRate = targetRingRate
+      }
+    }
+  }
+
+  // 2. Drive the continuous living scout comet (+ twin boosted spark) smoothly along the exact SVG curve
+  const elapsedSec = cycleStartTs > 0 ? (now - cycleStartTs) / 1000 : 3
+  const showLoop = props.cyclePhase === 'enter' && elapsedSec >= 2.35
+  scoutVisible.value = showLoop
+
+  if (showLoop && trailPathRef.value) {
+    const totalLen = trailPathRef.value.getTotalLength()
+    if (totalLen > 0) {
+      const baseSpeed = isCalm ? 1 / 6.4 : 1 / 3.6
+      const boostSpeed = isCalm ? 1 / 2.2 : 1 / 1.05
+      const speed = baseSpeed + (boostSpeed - baseSpeed) * boostMix.value
+      scoutPhase = (scoutPhase + dt * speed) % 1
+
+      const p1 = trailPathRef.value.getPointAtLength(scoutPhase * totalLen)
+      scoutX.value = p1.x
+      scoutY.value = p1.y
+
+      const p2 = trailPathRef.value.getPointAtLength(((scoutPhase + 0.5) % 1) * totalLen)
+      scout2X.value = p2.x
+      scout2Y.value = p2.y
+    }
+  }
+
+  rafId = window.requestAnimationFrame(tickTrailEnergy)
+}
+
+watch(
+  () => props.cycleKey,
+  () => {
+    resetCycleClock()
+  },
+)
+
+onMounted(() => {
+  reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  resetCycleClock()
+  if (!reducedMotion) {
+    lastTs = performance.now()
+    rafId = window.requestAnimationFrame(tickTrailEnergy)
+  }
+})
+
+onBeforeUnmount(() => {
+  if (rafId !== null) window.cancelAnimationFrame(rafId)
+})
 
 function handleReplay() {
   emit('replay')
@@ -92,14 +202,14 @@ const WAYPOINTS = [
       </defs>
 
       <!-- Hidden motion geometry reference -->
-      <path :id="`ascend-treasure-path-${props.cycleKey}`" :d="TRAIL_PATH" stroke="none" fill="none" />
+      <path :id="`ascend-treasure-path-${props.cycleKey}`" ref="trailPathRef" :d="TRAIL_PATH" stroke="none" fill="none" />
 
-      <!-- Soft ambient under-glow tracing the revealed route -->
+      <!-- Soft ambient under-glow tracing the revealed route (intensifies when cursor aims at ASCEND!) -->
       <path
         :d="TRAIL_PATH"
         stroke="url(#treasure-trail-grad)"
-        :stroke-width="props.energized || xHovered ? '6.5' : '4.5'"
-        stroke-opacity="0.22"
+        :stroke-width="isBoosted ? '7.2' : '4.5'"
+        :stroke-opacity="isBoosted ? '0.44' : '0.22'"
         stroke-linecap="round"
         stroke-linejoin="round"
         :mask="`url(#treasure-draw-mask-${props.cycleKey})`"
@@ -107,11 +217,12 @@ const WAYPOINTS = [
         class="transition-all duration-300"
       />
 
-      <!-- Main Treasure-Map Dashed Route (draws in left->right, marches, then sweeps out left->right every 15s!) -->
+      <!-- Main Treasure-Map Dashed Route (accelerates smoothly via Web Animations playbackRate when energized!) -->
       <path
+        ref="dashPathRef"
         :d="TRAIL_PATH"
         stroke="url(#treasure-trail-grad)"
-        :stroke-width="props.energized || xHovered ? '3.4' : '2.7'"
+        :stroke-width="isBoosted ? '3.6' : '2.7'"
         stroke-dasharray="11 9"
         stroke-linecap="round"
         stroke-linejoin="round"
@@ -159,26 +270,40 @@ const WAYPOINTS = [
         </circle>
       </g>
 
-      <!-- Continuous Living Scout Pulse (Active during hold phase; calmer pace when Calm Animations is enabled) -->
-      <g v-if="props.cyclePhase === 'enter'" class="treasure-comet-loop">
-        <circle r="5.5" :fill="settings.calmMotion.value ? 'rgba(251, 191, 36, 0.24)' : 'rgba(251, 191, 36, 0.36)'" filter="url(#treasure-mint-glow)">
-          <animateMotion
-            :dur="settings.calmMotion.value ? '6.4s' : props.energized || xHovered ? '1.8s' : '3.6s'"
-            begin="2.8s"
-            repeatCount="indefinite"
-          >
-            <mpath :href="`#ascend-treasure-path-${props.cycleKey}`" />
-          </animateMotion>
-        </circle>
-        <circle r="2.6" fill="#ECFDF5" :fill-opacity="settings.calmMotion.value ? '0.72' : '1'">
-          <animateMotion
-            :dur="settings.calmMotion.value ? '6.4s' : props.energized || xHovered ? '1.8s' : '3.6s'"
-            begin="2.8s"
-            repeatCount="indefinite"
-          >
-            <mpath :href="`#ascend-treasure-path-${props.cycleKey}`" />
-          </animateMotion>
-        </circle>
+      <!-- Continuous Living Scout Comet (RAF-driven smooth speed-up on Desktop & Mobile ASCEND hover!) -->
+      <g v-if="scoutVisible && props.cyclePhase === 'enter'" class="pointer-events-none">
+        <!-- Primary Scout Comet -->
+        <circle
+          :cx="scoutX"
+          :cy="scoutY"
+          :r="5.5 + boostMix * 3.2"
+          :fill="isBoosted ? 'rgba(0, 229, 168, 0.48)' : settings.calmMotion.value ? 'rgba(251, 191, 36, 0.24)' : 'rgba(251, 191, 36, 0.36)'"
+          filter="url(#treasure-mint-glow)"
+        />
+        <circle
+          :cx="scoutX"
+          :cy="scoutY"
+          :r="2.6 + boostMix * 1.1"
+          :fill="isBoosted ? '#FEF08A' : '#ECFDF5'"
+          :fill-opacity="settings.calmMotion.value && !isBoosted ? '0.72' : '1'"
+        />
+
+        <!-- Twin Surge Spark (Fades in smoothly while cursor/sensor energizes ASCEND!) -->
+        <g v-if="boostMix > 0.04" :style="{ opacity: (boostMix * 0.92).toFixed(3) }">
+          <circle
+            :cx="scout2X"
+            :cy="scout2Y"
+            r="6.8"
+            fill="rgba(251, 191, 36, 0.4)"
+            filter="url(#treasure-mint-glow)"
+          />
+          <circle
+            :cx="scout2X"
+            :cy="scout2Y"
+            r="2.8"
+            fill="#ECFDF5"
+          />
+        </g>
       </g>
 
       <!-- 3 Nusantara Kawung-Hex Waypoint Nodes along the route -->
@@ -243,6 +368,7 @@ const WAYPOINTS = [
           class="treasure-x-shockwave"
         />
         <circle
+          ref="xRingRef"
           cx="0"
           cy="0"
           r="24"
@@ -288,7 +414,7 @@ const WAYPOINTS = [
             :style="{
               transformBox: 'fill-box',
               transformOrigin: 'center',
-              transform: xHovered ? 'scale(1.14) rotate(6deg)' : 'scale(1)',
+              transform: xHovered ? 'scale(1.14) rotate(6deg)' : props.energized ? 'scale(1.08) rotate(3deg)' : 'scale(1)',
             }"
           >
             <path

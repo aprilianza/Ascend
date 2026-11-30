@@ -353,6 +353,113 @@ const demandSpires = Array.from({ length: 14 }, (_, i) => {
   }
 })
 
+// ==================== MOBILE-ONLY 3D ISOMETRIC HEX CLUSTER & BEACON DIORAMA ====================
+type MobileBlockAccent = 'none' | 'opportunity' | 'fair' | 'crowded'
+type MobileBobClass = 'm-iso-bob-a' | 'm-iso-bob-b' | 'm-iso-bob-c' | 'm-iso-bob-d'
+
+interface MobileIsoBlock {
+  id: string
+  cx: number
+  cy: number
+  h: number
+  accent: MobileBlockAccent
+  igniteAt: number
+  ridgeRim: boolean
+  bobClass: MobileBobClass
+  dur: number
+  delay: number
+}
+
+const mobileIsoBlocks: MobileIsoBlock[] = (() => {
+  const blocks: Array<MobileIsoBlock & { depth: number }> = []
+  const bobs: MobileBobClass[] = ['m-iso-bob-a', 'm-iso-bob-b', 'm-iso-bob-c', 'm-iso-bob-d']
+  const center = 3
+
+  for (let r = 0; r <= 6; r++) {
+    for (let c = 0; c <= 6; c++) {
+      const dr = r - center
+      const dc = c - center
+      const dist = Math.hypot(dr, dc)
+      if (dist > 3.18) continue
+
+      const cx = 195 + (c - r) * 26.5
+      // Organic terraced elevation peaking subtly near center-back
+      const elev = Math.max(0, 3.2 - dist) * 7.5 + (((r * 7 + c * 11) % 5) * 2.2)
+      const cy = 104 + (c + r) * 14.5 - elev
+      const h = 58 + Math.round(elev * 1.2)
+
+      let accent: MobileBlockAccent = 'none'
+      let igniteAt = 0
+      if (r === 4 && c === 1) {
+        accent = 'crowded'
+        igniteAt = 16
+      } else if (r === 2 && c === 2) {
+        accent = 'opportunity'
+        igniteAt = 32
+      } else if (r === 2 && c === 5) {
+        accent = 'fair'
+        igniteAt = 48
+      }
+
+      // Highlight top-back ridge silhouette with emerald crest glow
+      const ridgeRim = r === 0 || c === 0 || (r === 1 && c <= 1) || (c === 1 && r <= 1)
+
+      blocks.push({
+        id: `mb-${r}-${c}`,
+        cx: Number(cx.toFixed(1)),
+        cy: Number(cy.toFixed(1)),
+        h,
+        accent,
+        igniteAt,
+        ridgeRim,
+        bobClass: bobs[(r + c) % 4]!,
+        dur: Number((3.6 + ((r * 3 + c) % 4) * 0.45).toFixed(2)),
+        delay: Number((-((r + c) * 0.32)).toFixed(2)),
+        depth: r + c,
+      })
+    }
+  }
+
+  return blocks
+    .sort((a, b) => a.depth - b.depth || a.cx - b.cx)
+    .map(({ depth: _d, ...rest }) => rest)
+})()
+
+const mobileIsoRx = 24
+const mobileIsoRy = 13.5
+
+function isoBlockTop(cx: number, cy: number): string {
+  return `${cx},${cy - mobileIsoRy} ${cx + mobileIsoRx},${cy} ${cx},${cy + mobileIsoRy} ${cx - mobileIsoRx},${cy}`
+}
+
+function isoBlockLeft(cx: number, cy: number, h: number): string {
+  return `${cx - mobileIsoRx},${cy} ${cx},${cy + mobileIsoRy} ${cx},${cy + mobileIsoRy + h} ${cx - mobileIsoRx},${cy + h}`
+}
+
+function isoBlockRight(cx: number, cy: number, h: number): string {
+  return `${cx},${cy + mobileIsoRy} ${cx + mobileIsoRx},${cy} ${cx + mobileIsoRx},${cy + h} ${cx},${cy + mobileIsoRy + h}`
+}
+
+function isoBlockTopFill(b: MobileIsoBlock): string {
+  const lit = progressPct.value >= b.igniteAt || !isEnter.value
+  if (b.accent === 'opportunity' && lit) return 'url(#m-ldr-pat-opp)'
+  if (b.accent === 'fair' && lit) return 'url(#m-ldr-pat-fair)'
+  if (b.accent === 'crowded' && lit) return 'url(#m-ldr-pat-crowd)'
+  return '#131C2B'
+}
+
+function isoBlockTopStroke(b: MobileIsoBlock): string {
+  const lit = progressPct.value >= b.igniteAt || !isEnter.value
+  if (b.accent === 'opportunity' && lit) return '#34D399'
+  if (b.accent === 'fair' && lit) return '#FBBF24'
+  if (b.accent === 'crowded' && lit) return '#F87171'
+  if (b.ridgeRim) return '#10B981'
+  return '#26354B'
+}
+
+// Winding dotted discovery trail climbing across the mobile 3D hex cluster toward Opportunity & Summit Beacon
+const MOBILE_CLUSTER_TRAIL = 'M 62 214 L 116 196 L 146 180 L 172 152 L 195 138'
+
 watch(visible, (isVis) => {
   if (tipInterval) {
     clearInterval(tipInterval)
@@ -362,7 +469,7 @@ watch(visible, (isVis) => {
     tipTick.value = 0
     tipInterval = setInterval(() => {
       tipTick.value += 1
-    }, 1600)
+    }, 2400)
   }
 })
 
@@ -503,9 +610,9 @@ onBeforeUnmount(() => {
           />
         </svg>
 
-        <!-- ==================== LOWER-HORIZON ROTATING SCENE VARIANTS (STRICTLY BELOW TITLE & PROGRESS BAR!) ==================== -->
+        <!-- ==================== DESKTOP LOWER-HORIZON ROTATING SCENE VARIANTS (100% UNTOUCHED ON >= 768px!) ==================== -->
         <div
-          class="pointer-events-none absolute inset-x-0 bottom-0 z-10 overflow-hidden"
+          class="pointer-events-none hidden md:block absolute inset-x-0 bottom-0 z-10 overflow-hidden"
           :class="fitReady && isCompact ? 'h-[24%]' : 'h-[28%]'"
           aria-hidden="true"
         >
@@ -835,8 +942,8 @@ onBeforeUnmount(() => {
           </span>
         </div>
 
-        <!-- TOP ORNATE NUSANTARA FILIGREE EYEBROW -->
-        <div class="relative z-20 pt-8 px-4 sm:px-6 flex justify-center">
+        <!-- TOP ORNATE NUSANTARA FILIGREE EYEBROW (Desktop only; mobile renders eyebrow directly with centered title block) -->
+        <div class="hidden md:flex relative z-20 pt-8 px-4 sm:px-6 justify-center">
           <div class="inline-flex items-center justify-center gap-3 sm:gap-4 font-mono text-[10px] sm:text-[11px] uppercase tracking-[0.16em] sm:tracking-[0.2em] text-[#34D399] whitespace-nowrap">
             <svg
               viewBox="0 0 110 34"
@@ -893,14 +1000,26 @@ onBeforeUnmount(() => {
           </div>
         </div>
 
-        <!-- CENTER STAGE: TRUE OPTICAL CENTER (HORIZONTALLY & VERTICALLY BALANCED ON DESKTOP AND MOBILE WEB) -->
+        <!-- CENTER STAGE: MOBILE TITLE SLIGHTLY ABOVE CENTER + ANIMATION RIGHT BELOW; DESKTOP 100% UNCHANGED -->
         <div
-          class="relative z-20 flex-1 flex flex-col items-center justify-center px-8"
-          :class="fitReady && isCompact ? 'pb-[4%]' : 'pb-[6%]'"
+          class="relative z-20 flex-1 flex flex-col items-center justify-center px-5 md:px-8"
+          :class="fitReady && isCompact ? 'pb-8 md:pb-[4%]' : 'pb-8 md:pb-[6%]'"
         >
+          <!-- Mobile-only eyebrow attached directly above the centered title block -->
+          <div class="md:hidden mb-3.5 inline-flex items-center justify-center gap-2 font-mono text-[10px] uppercase tracking-[0.16em] text-[#34D399] whitespace-nowrap">
+            <UiKawungIcon :size="14" class="text-[#00E5A8] shrink-0" />
+            <span>
+              {{
+                isEnter
+                  ? settings.t('OPENING THE OPPORTUNITY MAP', 'MEMBUKA PETA PELUANG')
+                  : settings.t('RETURNING TO HOMEPAGE', 'KEMBALI KE BERANDA')
+              }}
+            </span>
+          </div>
+
           <div class="relative inline-flex flex-col items-center w-fit max-w-full">
             <!-- Exact Homepage Pearl-White Sculptural Stepped ASCEND Wordmark (Symmetrically Centered!) -->
-            <div class="relative inline-flex items-baseline justify-center px-5">
+            <div class="relative inline-flex items-baseline justify-center px-3 md:px-5">
               <div
                 class="pointer-events-none absolute -inset-x-10 -inset-y-4 rounded-full blur-3xl opacity-35"
                 style="background: radial-gradient(ellipse 68% 54% at 50% 52%, rgba(0, 229, 168, 0.28), rgba(16, 185, 129, 0.12) 55%, transparent 80%);"
@@ -912,7 +1031,7 @@ onBeforeUnmount(() => {
                 :key="item.char"
                 class="font-display font-extrabold leading-[0.86] tracking-[-0.035em]"
                 :class="[
-                  fitReady && isCompact ? 'text-[113px]' : 'text-[clamp(44px,9.6vw,122px)]',
+                  fitReady && isCompact ? 'text-[113px]' : 'text-[52px] sm:text-[62px] md:text-[clamp(44px,9.6vw,122px)]',
                   isEnter ? 'loader-step-letter' : 'loader-step-letter-fast',
                 ]"
                 :style="{
@@ -927,7 +1046,7 @@ onBeforeUnmount(() => {
             </div>
 
             <!-- LOADING INDICATOR #1: HOMEPAGE TREASURE-HUNT TRAIL LOCKED CLEANLY BELOW ASCEND -> AMBER X -->
-            <div class="relative w-full mt-3 px-0.5" aria-hidden="true">
+            <div class="relative w-full mt-2 md:mt-3 px-0.5" aria-hidden="true">
               <svg viewBox="0 0 980 116" class="w-full h-auto overflow-visible" fill="none">
                 <defs>
                   <linearGradient id="ldr-trail-grad" x1="0%" y1="50%" x2="100%" y2="30%">
@@ -1118,7 +1237,7 @@ onBeforeUnmount(() => {
               </span>
             </div>
 
-            <div class="mt-3.5 min-h-[44px] flex items-center justify-center">
+            <div class="mt-3 md:mt-3.5 min-h-[40px] md:min-h-[44px] flex items-center justify-center">
               <Transition
                 mode="out-in"
                 enter-active-class="transition-all duration-300 ease-signal"
@@ -1130,20 +1249,321 @@ onBeforeUnmount(() => {
               >
                 <div
                   :key="activeTipText"
-                  class="inline-flex items-center gap-2.5 px-4 py-2 rounded-xl bg-[#0D1520]/90 border border-white/10 backdrop-blur-md shadow-lg max-w-full"
+                  class="inline-flex items-center gap-2.5 px-3.5 md:px-4 py-2 rounded-xl bg-[#0D1520]/90 border border-white/10 backdrop-blur-md shadow-lg max-w-full"
                 >
                   <UiKawungIcon :size="13" class="text-mint shrink-0" />
-                  <span class="font-sans text-[12px] leading-snug text-ink-secondary text-left">
+                  <span class="font-sans text-[11.5px] md:text-[12px] leading-snug text-ink-secondary text-left">
                     {{ activeTipText }}
                   </span>
                 </div>
               </Transition>
             </div>
           </div>
+
+          <!-- MOBILE-ONLY LOWER DIORAMAS (Tucked cleanly directly below the centered title/info stack) -->
+          <div
+            class="md:hidden relative w-full max-w-[360px] h-[220px] shrink-0 mt-5 flex items-center justify-center pointer-events-none"
+            aria-hidden="true"
+          >
+            <!-- MOBILE VARIANT 0: 3D ISOMETRIC HEX CLUSTER + SIGNAL CAPS + SUMMIT BEACON -->
+            <svg
+              v-if="activeVariant === 'hex-horizon'"
+              viewBox="0 0 390 292"
+              class="w-full h-full max-h-[220px] overflow-visible block"
+              fill="none"
+            >
+              <defs>
+                <pattern id="m-ldr-pat-opp" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+                  <rect width="7" height="7" fill="#10B981" />
+                  <line x1="0" y1="0" x2="0" y2="7" stroke="#064E3B" stroke-width="2" />
+                </pattern>
+                <pattern id="m-ldr-pat-fair" width="7" height="5" patternUnits="userSpaceOnUse">
+                  <rect width="7" height="5" fill="#D98A0C" />
+                  <line x1="0" y1="2.5" x2="7" y2="2.5" stroke="#78350F" stroke-width="1.4" />
+                </pattern>
+                <pattern id="m-ldr-pat-crowd" width="7" height="7" patternUnits="userSpaceOnUse">
+                  <rect width="7" height="7" fill="#CC3B3B" />
+                  <path d="M0 7 L7 0 M0 0 L7 7" stroke="#7F1D1D" stroke-width="1.3" />
+                </pattern>
+                <radialGradient id="m-ldr-beacon-halo" cx="50%" cy="50%" r="50%">
+                  <stop offset="0%" stop-color="#00E5A8" stop-opacity="0.58" />
+                  <stop offset="48%" stop-color="#10B981" stop-opacity="0.2" />
+                  <stop offset="100%" stop-color="#10B981" stop-opacity="0" />
+                </radialGradient>
+                <radialGradient id="m-ldr-cluster-aura" cx="50%" cy="46%" r="50%">
+                  <stop offset="0%" stop-color="#10B981" stop-opacity="0.26" />
+                  <stop offset="56%" stop-color="#14B8A6" stop-opacity="0.08" />
+                  <stop offset="100%" stop-color="#060B11" stop-opacity="0" />
+                </radialGradient>
+                <linearGradient id="m-ldr-beacon-beam" x1="0%" y1="100%" x2="0%" y2="0%">
+                  <stop offset="0%" stop-color="#00E5A8" stop-opacity="0.85" />
+                  <stop offset="52%" stop-color="#10B981" stop-opacity="0.3" />
+                  <stop offset="100%" stop-color="#10B981" stop-opacity="0" />
+                </linearGradient>
+                <linearGradient id="m-ldr-bottom-mask" x1="0%" y1="0%" x2="0%" y2="100%">
+                  <stop offset="0%" stop-color="#060B11" stop-opacity="0" />
+                  <stop offset="68%" stop-color="#060B11" stop-opacity="0.55" />
+                  <stop offset="100%" stop-color="#060B11" stop-opacity="0.98" />
+                </linearGradient>
+                <filter id="m-ldr-glow" x="-50%" y="-50%" width="200%" height="200%">
+                  <feGaussianBlur stdDeviation="3.2" result="blur" />
+                  <feMerge>
+                    <feMergeNode in="blur" />
+                    <feMergeNode in="SourceGraphic" />
+                  </feMerge>
+                </filter>
+              </defs>
+
+              <!-- Ambient Emerald Ground & Back Halo Behind Hex Island -->
+              <ellipse cx="195" cy="148" rx="168" ry="86" fill="url(#m-ldr-cluster-aura)" />
+
+              <!-- Summit Hex Beacon Crystal + Vertical Emerald Beam (Illuminates Progressively as Map Loads!) -->
+              <g
+                class="transition-opacity duration-500"
+                :opacity="isEnter ? Math.max(0.32, Math.min(1, progressPct / 78)) : 0.92"
+              >
+                <!-- Soft Vertical Beam Shooting Upward -->
+                <rect x="193.2" y="2" width="3.6" height="58" fill="url(#m-ldr-beacon-beam)" />
+                <polygon points="183,60 207,60 226,4 164,4" fill="url(#m-ldr-beacon-beam)" opacity="0.22" />
+
+                <!-- Radiant Halo & Expanding Sonar Ring -->
+                <circle cx="195" cy="64" r="34" fill="url(#m-ldr-beacon-halo)" />
+                <circle cx="195" cy="64" r="18" stroke="#00E5A8" stroke-width="1.2" class="loader-wp-sonar" />
+
+                <!-- Sculpted 6-Dot Hexagonal Beacon Crystal -->
+                <g filter="url(#m-ldr-glow)">
+                  <polygon
+                    points="195,48 209,56 209,72 195,80 181,72 181,56"
+                    fill="#091D1A"
+                    stroke="#00E5A8"
+                    stroke-width="1.8"
+                  />
+                  <circle cx="195" cy="64" r="2.1" fill="#FFFFFF" />
+                  <circle cx="195" cy="55.5" r="1.35" fill="#00E5A8" />
+                  <circle cx="202.5" cy="60" r="1.35" fill="#34D399" />
+                  <circle cx="202.5" cy="68" r="1.35" fill="#34D399" />
+                  <circle cx="195" cy="72.5" r="1.35" fill="#00E5A8" />
+                  <circle cx="187.5" cy="68" r="1.35" fill="#34D399" />
+                  <circle cx="187.5" cy="60" r="1.35" fill="#34D399" />
+                </g>
+              </g>
+
+              <!-- Sculpted 3D Isometric Hexagonal City Cluster (Painter-Ordered Back-to-Front) -->
+              <g>
+                <g
+                  v-for="blk in mobileIsoBlocks"
+                  :key="blk.id"
+                  :class="blk.bobClass"
+                  :style="{
+                    animationDuration: `${blk.dur}s`,
+                    animationDelay: `${blk.delay}s`,
+                  }"
+                >
+                  <polygon :points="isoBlockLeft(blk.cx, blk.cy, blk.h)" fill="#0E1522" stroke="#1E2A3D" stroke-width="0.85" />
+                  <polygon :points="isoBlockRight(blk.cx, blk.cy, blk.h)" fill="#0A101A" stroke="#1A2536" stroke-width="0.85" />
+                  <polygon
+                    :points="isoBlockTop(blk.cx, blk.cy)"
+                    :fill="isoBlockTopFill(blk)"
+                    :stroke="isoBlockTopStroke(blk)"
+                    :stroke-width="blk.accent !== 'none' || blk.ridgeRim ? 1.35 : 0.9"
+                  />
+
+                  <!-- Colorblind-Safe Signal Glyphs Inside Lit Hero Columns -->
+                  <g
+                    v-if="blk.accent === 'opportunity' && (progressPct >= blk.igniteAt || !isEnter)"
+                    stroke="#042F22"
+                    stroke-width="1.7"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  >
+                    <path :d="`M ${blk.cx - 5.5} ${blk.cy + 1} L ${blk.cx} ${blk.cy - 3} L ${blk.cx + 5.5} ${blk.cy + 1}`" />
+                    <path :d="`M ${blk.cx - 4.5} ${blk.cy + 4.5} L ${blk.cx} ${blk.cy + 1} L ${blk.cx + 4.5} ${blk.cy + 4.5}`" />
+                  </g>
+
+                  <g
+                    v-else-if="blk.accent === 'fair' && (progressPct >= blk.igniteAt || !isEnter)"
+                    stroke="#451A03"
+                    stroke-width="1.75"
+                    stroke-linecap="round"
+                  >
+                    <line :x1="blk.cx - 6" :y1="blk.cy - 2" :x2="blk.cx + 6" :y2="blk.cy - 2" />
+                    <line :x1="blk.cx - 6" :y1="blk.cy + 2" :x2="blk.cx + 6" :y2="blk.cy + 2" />
+                  </g>
+
+                  <g
+                    v-else-if="blk.accent === 'crowded' && (progressPct >= blk.igniteAt || !isEnter)"
+                    stroke="#450A0A"
+                    stroke-width="1.5"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  >
+                    <polygon :points="`${blk.cx},${blk.cy - 4.5} ${blk.cx + 6},${blk.cy - 1} ${blk.cx},${blk.cy + 2.5} ${blk.cx - 6},${blk.cy - 1}`" fill="none" />
+                    <path :d="`M ${blk.cx - 5.5} ${blk.cy + 2} L ${blk.cx} ${blk.cy + 5.2} L ${blk.cx + 5.5} ${blk.cy + 2}`" />
+                  </g>
+                </g>
+              </g>
+
+              <!-- Glowing Dotted Discovery Trail Climbing Across the Isometric Hex Terrain -->
+              <g filter="url(#m-ldr-glow)">
+                <path
+                  :d="MOBILE_CLUSTER_TRAIL"
+                  stroke="#34D399"
+                  stroke-width="1.8"
+                  stroke-dasharray="3.5 5.5"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  class="ldr-route-stream"
+                />
+                <circle cx="195" cy="138" r="3.4" fill="#00E5A8" stroke="#FFFFFF" stroke-width="1" />
+                <circle r="2.6" fill="#A7F3D0">
+                  <animateMotion dur="3.4s" repeatCount="indefinite" :path="MOBILE_CLUSTER_TRAIL" />
+                </circle>
+              </g>
+
+              <!-- Soft Ambient Rising Fireflies Over Cluster -->
+              <circle cx="88" cy="132" r="1.8" fill="#00E5A8" class="loader-firefly" style="animation-duration: 5.2s; animation-delay: -0.6s;" />
+              <circle cx="298" cy="126" r="1.7" fill="#FBBF24" class="loader-firefly" style="animation-duration: 5.8s; animation-delay: -2.1s;" />
+              <circle cx="148" cy="108" r="1.5" fill="#34D399" class="loader-firefly" style="animation-duration: 5.4s; animation-delay: -1.3s;" />
+              <circle cx="252" cy="104" r="1.6" fill="#6EE7B7" class="loader-firefly" style="animation-duration: 6.1s; animation-delay: -3.0s;" />
+
+              <!-- Smooth Bottom Veil Fading Into Attribution -->
+              <rect x="0" y="218" width="390" height="78" fill="url(#m-ldr-bottom-mask)" />
+            </svg>
+
+            <!-- MOBILE VARIANT 1: LIFTED ~500 M ORBITAL HEX SIGNAL RADAR -->
+            <svg
+              v-else-if="activeVariant === 'signal-radar'"
+              viewBox="460 18 520 250"
+              class="w-full h-full max-h-[210px] overflow-visible block"
+              fill="none"
+            >
+              <defs>
+                <radialGradient id="m-ldr-radar-glow" cx="50%" cy="50%" r="50%">
+                  <stop offset="0%" stop-color="#00E5A8" stop-opacity="0.3" />
+                  <stop offset="55%" stop-color="#14B8A6" stop-opacity="0.1" />
+                  <stop offset="100%" stop-color="#060B11" stop-opacity="0" />
+                </radialGradient>
+              </defs>
+              <ellipse cx="720" cy="146" rx="230" ry="96" fill="url(#m-ldr-radar-glow)" />
+              <ellipse cx="720" cy="146" rx="215" ry="86" stroke="#10B981" stroke-opacity="0.22" stroke-width="1.2" stroke-dasharray="6 10" />
+              <ellipse cx="720" cy="146" rx="154" ry="62" stroke="#14B8A6" stroke-opacity="0.3" stroke-width="1.2" stroke-dasharray="4 8" />
+              <ellipse cx="720" cy="146" rx="96" ry="38" stroke="#34D399" stroke-opacity="0.38" stroke-width="1.2" />
+              <ellipse cx="720" cy="146" rx="110" ry="44" stroke="#00E5A8" stroke-width="1.6" class="ldr-horizon-sonar" />
+              <ellipse cx="720" cy="146" rx="110" ry="44" stroke="#FBBF24" stroke-width="1.15" class="ldr-horizon-sonar" style="animation-delay: -1.4s;" />
+              <g
+                v-for="(cell, ci) in horizonRadarCells"
+                :key="`mrc-${ci}`"
+                :class="ci % 2 === 0 ? 'ldr-bob-a' : 'ldr-bob-c'"
+                :style="{ animationDuration: `${3.4 + (ci % 3) * 0.5}s`, animationDelay: `${-(ci * 0.4)}s` }"
+              >
+                <polygon
+                  :points="hexTop(cell.cx, cell.cy)"
+                  :fill="progressPct >= cell.at || !isEnter ? cell.fill : '#111927'"
+                  :fill-opacity="cell.center ? 0.36 : progressPct >= cell.at || !isEnter ? 0.48 : 0.72"
+                  :stroke="cell.center ? '#FFFFFF' : progressPct >= cell.at || !isEnter ? cell.stroke : '#2A384D'"
+                  :stroke-width="cell.center ? 2.2 : 1.45"
+                />
+              </g>
+              <circle cx="720" cy="146" r="5" fill="#00E5A8" />
+            </svg>
+
+            <!-- MOBILE VARIANT 2: LIFTED STREET BLUEPRINT & CONVERGING OPPORTUNITY RIBBONS -->
+            <svg
+              v-else-if="activeVariant === 'street-tracer'"
+              viewBox="410 38 620 245"
+              class="w-full h-full max-h-[210px] overflow-visible block"
+              fill="none"
+            >
+              <g stroke="#1E2C3E" stroke-width="1.1" opacity="0.72">
+                <line x1="720" y1="68" x2="360" y2="270" />
+                <line x1="720" y1="68" x2="520" y2="270" />
+                <line x1="720" y1="68" x2="640" y2="270" />
+                <line x1="720" y1="68" x2="800" y2="270" />
+                <line x1="720" y1="68" x2="920" y2="270" />
+                <line x1="720" y1="68" x2="1080" y2="270" />
+                <line x1="420" y1="156" x2="1020" y2="156" stroke-dasharray="4 8" />
+                <line x1="380" y1="204" x2="1060" y2="204" />
+                <line x1="360" y1="252" x2="1080" y2="252" />
+              </g>
+              <g v-for="(rt, ri) in blueprintRoutes" :key="`mbr-${ri}`">
+                <path :d="rt.d" :stroke="rt.color" stroke-opacity="0.28" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+                <path
+                  :d="rt.d"
+                  :stroke="rt.color"
+                  stroke-width="2.8"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-dasharray="48 260"
+                  class="ldr-route-stream"
+                  :style="{ animationDuration: rt.dur, animationDelay: rt.delay }"
+                />
+              </g>
+              <g class="ldr-bob-c" style="animation-duration: 3.4s;">
+                <polygon :points="hexTop(720, 156)" fill="#0D2622" stroke="#00E5A8" stroke-width="2.2" />
+                <circle cx="720" cy="156" r="5.5" fill="#FBBF24" />
+              </g>
+            </svg>
+
+            <!-- MOBILE VARIANT 3: LIFTED SUPPLY VS DEMAND SILK WAVES & SPIRES -->
+            <svg
+              v-else
+              viewBox="360 40 720 235"
+              class="w-full h-full max-h-[205px] overflow-visible block"
+              fill="none"
+            >
+              <defs>
+                <linearGradient id="m-ldr-wave-mint" x1="0%" y1="0%" x2="100%" y2="0%">
+                  <stop offset="0%" stop-color="#14B8A6" stop-opacity="0" />
+                  <stop offset="28%" stop-color="#10B981" stop-opacity="0.48" />
+                  <stop offset="50%" stop-color="#00E5A8" stop-opacity="0.75" />
+                  <stop offset="72%" stop-color="#10B981" stop-opacity="0.48" />
+                  <stop offset="100%" stop-color="#14B8A6" stop-opacity="0" />
+                </linearGradient>
+                <linearGradient id="m-ldr-wave-amber" x1="0%" y1="0%" x2="100%" y2="0%">
+                  <stop offset="0%" stop-color="#F59E0B" stop-opacity="0" />
+                  <stop offset="32%" stop-color="#F59E0B" stop-opacity="0.4" />
+                  <stop offset="50%" stop-color="#FBBF24" stop-opacity="0.62" />
+                  <stop offset="68%" stop-color="#F59E0B" stop-opacity="0.4" />
+                  <stop offset="100%" stop-color="#F59E0B" stop-opacity="0" />
+                </linearGradient>
+                <linearGradient id="m-ldr-wave-fill" x1="0%" y1="0%" x2="0%" y2="100%">
+                  <stop offset="0%" stop-color="#10B981" stop-opacity="0.18" />
+                  <stop offset="100%" stop-color="#060B11" stop-opacity="0" />
+                </linearGradient>
+              </defs>
+              <g class="ldr-wave-glide-a">
+                <path d="M 280 186 Q 520 112, 720 174 T 1160 162 L 1160 275 L 280 275 Z" fill="url(#m-ldr-wave-fill)" />
+                <path d="M 280 186 Q 520 112, 720 174 T 1160 162" stroke="url(#m-ldr-wave-mint)" stroke-width="2.6" />
+              </g>
+              <g class="ldr-wave-glide-b">
+                <path d="M 280 206 Q 540 248, 740 186 T 1160 194" stroke="url(#m-ldr-wave-amber)" stroke-width="2.1" stroke-dasharray="6 8" />
+              </g>
+              <g
+                v-for="(sp, si) in demandSpires.slice(3, 11)"
+                :key="`msp-${si}`"
+                :class="sp.bobClass"
+                :style="{ animationDuration: `${sp.dur}s`, animationDelay: `${sp.delay}s` }"
+              >
+                <rect
+                  :x="sp.x - 5"
+                  :y="228 - sp.h"
+                  width="10"
+                  :height="sp.h"
+                  rx="5"
+                  :fill="sp.color"
+                  fill-opacity="0.26"
+                  :stroke="sp.color"
+                  stroke-opacity="0.78"
+                  stroke-width="1.25"
+                />
+                <circle :cx="sp.x" :cy="228 - sp.h - 9" r="3" :fill="sp.color" />
+              </g>
+            </svg>
+          </div>
         </div>
 
-        <!-- BOTTOM OPEN DATA ATTRIBUTION STRIP -->
-        <div class="relative z-20 pb-4 px-4 text-center">
+        <!-- BOTTOM OPEN DATA ATTRIBUTION STRIP (Desktop only; hidden on mobile per clean mobile loader design) -->
+        <div class="hidden md:block relative z-20 pb-4 px-4 text-center">
           <p class="font-mono text-[9.5px] uppercase tracking-[0.14em] text-ink-muted/75">
             OPENFREEMAP · OPENMAPTILES · © OPENSTREETMAP CONTRIBUTORS · OVERTURE MAPS FOUNDATION · WORLDPOP
           </p>
@@ -1199,6 +1619,27 @@ onBeforeUnmount(() => {
 .ldr-bob-d {
   will-change: transform;
   animation: ldr-up-22 3.9s ease-in-out infinite;
+}
+
+/* Gentle interlocked mobile 3D isometric column breathing (4px–7px amplitude so columns never split apart!) */
+.m-iso-bob-a {
+  will-change: transform;
+  animation: m-iso-up-5 3.8s ease-in-out infinite;
+}
+
+.m-iso-bob-b {
+  will-change: transform;
+  animation: m-iso-up-7 4.2s ease-in-out infinite;
+}
+
+.m-iso-bob-c {
+  will-change: transform;
+  animation: m-iso-up-4 3.5s ease-in-out infinite;
+}
+
+.m-iso-bob-d {
+  will-change: transform;
+  animation: m-iso-up-6 4.0s ease-in-out infinite;
 }
 
 .ldr-horizon-sonar {
@@ -1342,6 +1783,26 @@ onBeforeUnmount(() => {
   50% { transform: translate3d(0, -22px, 0); }
 }
 
+@keyframes m-iso-up-4 {
+  0%, 100% { transform: translate3d(0, 0px, 0); }
+  50% { transform: translate3d(0, -4px, 0); }
+}
+
+@keyframes m-iso-up-5 {
+  0%, 100% { transform: translate3d(0, 0px, 0); }
+  50% { transform: translate3d(0, -5px, 0); }
+}
+
+@keyframes m-iso-up-6 {
+  0%, 100% { transform: translate3d(0, 0px, 0); }
+  50% { transform: translate3d(0, -6px, 0); }
+}
+
+@keyframes m-iso-up-7 {
+  0%, 100% { transform: translate3d(0, 0px, 0); }
+  50% { transform: translate3d(0, -7px, 0); }
+}
+
 @keyframes ldr-sonar-expand {
   0% { opacity: 0.72; transform: scale(0.62); }
   100% { opacity: 0; transform: scale(2.45); }
@@ -1419,6 +1880,10 @@ onBeforeUnmount(() => {
 :global(html.ascend-calm-motion) .ldr-bob-b,
 :global(html.ascend-calm-motion) .ldr-bob-c,
 :global(html.ascend-calm-motion) .ldr-bob-d,
+:global(html.ascend-calm-motion) .m-iso-bob-a,
+:global(html.ascend-calm-motion) .m-iso-bob-b,
+:global(html.ascend-calm-motion) .m-iso-bob-c,
+:global(html.ascend-calm-motion) .m-iso-bob-d,
 :global(html.ascend-calm-motion) .ldr-horizon-sonar,
 :global(html.ascend-calm-motion) .ldr-route-stream,
 :global(html.ascend-calm-motion) .ldr-wave-glide-a,
@@ -1451,6 +1916,10 @@ onBeforeUnmount(() => {
   .ldr-bob-b,
   .ldr-bob-c,
   .ldr-bob-d,
+  .m-iso-bob-a,
+  .m-iso-bob-b,
+  .m-iso-bob-c,
+  .m-iso-bob-d,
   .ldr-horizon-sonar,
   .ldr-route-stream,
   .ldr-wave-glide-a,
