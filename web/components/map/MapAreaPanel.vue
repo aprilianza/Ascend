@@ -38,6 +38,7 @@ import {
 import type { AreaFeature } from '~/types/areas'
 import { factorDirection } from '~/types/areas'
 
+import { downloadAreaBrief } from '~/utils/exportDownloads'
 import { RENT_SAMPLE } from '~/utils/rentSample'
 import { MAP_LABEL_COPY, formatDistanceKm, formatExpectedCount } from '~/utils/mapPatterns'
 import {

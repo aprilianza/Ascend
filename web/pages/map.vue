@@ -2901,12 +2901,11 @@ function handleDocumentClick(e: MouseEvent) {
 }
 
 // Mutual exclusion for mobile overlays: opening any feature closes whichever feature was open previously
-function closeMobileOverlays(except?: 'search' | 'menu' | 'picker' | 'sheet' | 'about' | 'settings' | 'rent') {
+function closeMobileOverlays(except?: 'search' | 'menu' | 'picker' | 'sheet' | 'about' | 'settings') {
   if (!isMobile.value) return
   if (except !== 'search') mobileSearchOpen.value = false
   if (except !== 'menu') mobileNavMenuOpen.value = false
   if (except !== 'picker') mobilePicker.value = null
-  if (except !== 'rent') rentNotice.value = false
   if (except !== 'about') infoOpen.value = false
   if (except !== 'settings') settingsOpen.value = false
   if (except !== 'sheet' && mobileSheetState.value !== 'peek') {
@@ -5104,7 +5103,7 @@ const hoverTooltipStyle = computed(() => {
         </button>
       </div>
 
-      <!-- M-MAP-3: Mobile Right-Edge Vertical Control Rail (+ | - | 3D | GPS | Reset | Map Style Swatch | RENT SOON) -->
+      <!-- M-MAP-3: Mobile Right-Edge Vertical Control Rail (+ | - | 3D | GPS | Reset | Map Style Swatch | RENT) -->
       <div
         v-if="mobileSheetState !== 'full' && !mobileSearchOpen && !mobilePicker && !mobileNavMenuOpen"
         class="md:hidden fixed right-3 z-20 flex items-end gap-2 transition-all duration-300"
@@ -5116,28 +5115,6 @@ const hoverTooltipStyle = computed(() => {
               : 'bottom-[74px]'
         "
       >
-        <!-- Mobile Rent Coming Soon Toast (Appears cleanly beside the RENT button) -->
-        <Transition
-          enter-active-class="transition duration-200 ease-signal"
-          enter-from-class="opacity-0 translate-x-2"
-          enter-to-class="opacity-100 translate-x-0"
-          leave-active-class="transition duration-150 ease-signal"
-          leave-from-class="opacity-100 translate-x-0"
-          leave-to-class="opacity-0 translate-x-2"
-        >
-          <div
-            v-if="rentNotice"
-            class="w-[228px] rounded-xl bg-[#121822]/95 backdrop-blur-md border border-signal-amber/40 p-3 shadow-2xl select-text"
-          >
-            <p class="font-mono text-[9px] font-bold uppercase tracking-[0.12em] text-signal-amber">
-              {{ settings.t('RENT LAYER · COMING SOON', 'LAPISAN SEWA · SEGERA HADIR') }}
-            </p>
-            <p class="mt-1 font-sans text-[11.5px] leading-snug text-ink-secondary">
-              {{ settings.t('Private lease-quote overlay launches in Phase 3 without scraping restricted listings.', 'Lapisan perbandingan sewa pribadi hadir pada Fase 3 tanpa mengambil listing terbatas.') }}
-            </p>
-          </div>
-        </Transition>
-
         <div class="flex flex-col items-center p-[3px] rounded-[18px] bg-[#111620]/95 backdrop-blur-md border border-white/15 shadow-xl gap-0.5">
           <template v-if="mobileSheetState === 'peek'">
             <button
@@ -5244,18 +5221,17 @@ const hoverTooltipStyle = computed(() => {
 
             <span class="w-5 h-px bg-white/10 my-0.5" aria-hidden="true" />
 
-            <!-- RENT Coming Soon Button (Compact Mobile Proportion) -->
+            <!-- RENT Toggle Button (Matches Desktop Illustrative Rental Space Pin) -->
             <button
               type="button"
-              class="w-8 py-1 rounded-xl bg-white/[0.03] border border-dashed border-[#334155]/90 flex flex-col items-center justify-center gap-0.5 text-[#64748B] hover:border-[#64748B] transition-colors cursor-pointer"
-              :title="settings.t('Rent layer launches in Phase 3', 'Lapisan sewa hadir pada Fase 3')"
-              @click="triggerRentNotice"
+              class="w-8 py-1.5 rounded-xl border border-dashed flex flex-col items-center justify-center gap-0.5 transition-colors cursor-pointer"
+              :class="rentVisible ? 'bg-signal-amber/15 border-signal-amber text-signal-amber' : 'bg-white/[0.03] border-[#334155]/90 text-[#94A3B8] hover:border-[#64748B]'"
+              :title="settings.t('Show rent illustration', 'Tampilkan ilustrasi sewa')"
+              :aria-pressed="rentVisible"
+              @click="toggleRentSample"
             >
               <Tag class="w-3 h-3" />
               <span class="font-mono text-[6.5px] tracking-[0.08em] uppercase leading-none">{{ settings.t('RENT', 'SEWA') }}</span>
-              <span class="font-mono text-[6px] font-bold tracking-[0.04em] uppercase text-signal-amber leading-none">
-                {{ settings.t('SOON', 'SEGERA') }}
-              </span>
             </button>
           </template>
         </div>

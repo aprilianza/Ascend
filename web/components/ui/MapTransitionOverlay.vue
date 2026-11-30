@@ -1268,8 +1268,8 @@ onBeforeUnmount(() => {
             <!-- MOBILE VARIANT 0: 3D ISOMETRIC HEX CLUSTER + SIGNAL CAPS + SUMMIT BEACON -->
             <svg
               v-if="activeVariant === 'hex-horizon'"
-              viewBox="0 0 390 292"
-              class="w-full h-full max-h-[220px] overflow-visible block"
+              viewBox="0 0 390 310"
+              class="w-full h-full max-h-[225px] overflow-visible block"
               fill="none"
             >
               <defs>
@@ -1300,11 +1300,11 @@ onBeforeUnmount(() => {
                   <stop offset="52%" stop-color="#10B981" stop-opacity="0.3" />
                   <stop offset="100%" stop-color="#10B981" stop-opacity="0" />
                 </linearGradient>
-                <linearGradient id="m-ldr-bottom-mask" x1="0%" y1="0%" x2="0%" y2="100%">
-                  <stop offset="0%" stop-color="#060B11" stop-opacity="0" />
-                  <stop offset="68%" stop-color="#060B11" stop-opacity="0.55" />
-                  <stop offset="100%" stop-color="#060B11" stop-opacity="0.98" />
-                </linearGradient>
+                <radialGradient id="m-ldr-ground-shadow" cx="50%" cy="50%" r="50%">
+                  <stop offset="0%" stop-color="#020508" stop-opacity="0.88" />
+                  <stop offset="52%" stop-color="#040A10" stop-opacity="0.52" />
+                  <stop offset="100%" stop-color="#060B11" stop-opacity="0" />
+                </radialGradient>
                 <filter id="m-ldr-glow" x="-50%" y="-50%" width="200%" height="200%">
                   <feGaussianBlur stdDeviation="3.2" result="blur" />
                   <feMerge>
@@ -1316,6 +1316,8 @@ onBeforeUnmount(() => {
 
               <!-- Ambient Emerald Ground & Back Halo Behind Hex Island -->
               <ellipse cx="195" cy="148" rx="168" ry="86" fill="url(#m-ldr-cluster-aura)" />
+              <!-- Ground Drop Shadow Cleanly Underneath the Base of the 3D Hex Pillars -->
+              <ellipse cx="195" cy="276" rx="138" ry="26" fill="url(#m-ldr-ground-shadow)" />
 
               <!-- Summit Hex Beacon Crystal + Vertical Emerald Beam (Illuminates Progressively as Map Loads!) -->
               <g
@@ -1425,9 +1427,6 @@ onBeforeUnmount(() => {
               <circle cx="298" cy="126" r="1.7" fill="#FBBF24" class="loader-firefly" style="animation-duration: 5.8s; animation-delay: -2.1s;" />
               <circle cx="148" cy="108" r="1.5" fill="#34D399" class="loader-firefly" style="animation-duration: 5.4s; animation-delay: -1.3s;" />
               <circle cx="252" cy="104" r="1.6" fill="#6EE7B7" class="loader-firefly" style="animation-duration: 6.1s; animation-delay: -3.0s;" />
-
-              <!-- Smooth Bottom Veil Fading Into Attribution -->
-              <rect x="0" y="218" width="390" height="78" fill="url(#m-ldr-bottom-mask)" />
             </svg>
 
             <!-- MOBILE VARIANT 1: LIFTED ~500 M ORBITAL HEX SIGNAL RADAR -->

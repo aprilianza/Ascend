@@ -214,82 +214,55 @@ function drawCanvas(force = false) {
   ctx.imageSmoothingQuality = 'high'
 
   if (isPortraitView) {
-    // Pass 1: Silky out-of-focus aurora night sky extending seamlessly from dy all the way to y = 0
-    if (dy > 0) {
-      const skySrcH = Math.max(2, img.naturalHeight * 0.22)
-      ctx.save()
-      ctx.filter = `blur(${Math.round(10 * dpr)}px)`
-      ctx.translate(0, dy)
-      ctx.scale(1, -1)
-      ctx.drawImage(img, 0, 0, img.naturalWidth, skySrcH, dx - 16 * dpr, -2 * dpr, drawW + 32 * dpr, dy + 24 * dpr)
-      ctx.restore()
+    // Pass 1: Soft deeply-blurred full-bleed ambient atmosphere filling the entire portrait canvas (matches any screen ratio!)
+    const coverH = Math.max(pixelH * 1.08, drawH)
+    const coverW = coverH * FRAME_ASPECT
+    const coverDx = pixelW * 0.5 - coverW * focalX
+    const coverDy = pixelH * 0.5 - coverH * focalY
+    ctx.save()
+    ctx.filter = `blur(${Math.round(24 * dpr)}px)`
+    ctx.drawImage(img, coverDx, coverDy, coverW, coverH)
+    ctx.restore()
 
-      const skyBlend = ctx.createLinearGradient(0, 0, 0, dy + 24 * dpr)
-      skyBlend.addColorStop(0, 'rgba(4, 15, 19, 0.56)')
-      skyBlend.addColorStop(0.55, 'rgba(6, 23, 25, 0.2)')
-      skyBlend.addColorStop(1, 'rgba(6, 23, 25, 0)')
-      ctx.fillStyle = skyBlend
-      ctx.fillRect(0, 0, pixelW, dy + 26 * dpr)
+    // Soft atmospheric night tint over blurred backdrop so top & bottom look uniformly silky
+    const ambientVeil = ctx.createLinearGradient(0, 0, 0, pixelH)
+    ambientVeil.addColorStop(0, 'rgba(3, 12, 15, 0.72)')
+    ambientVeil.addColorStop(0.5, 'rgba(4, 16, 18, 0.42)')
+    ambientVeil.addColorStop(1, 'rgba(2, 9, 10, 0.78)')
+    ctx.fillStyle = ambientVeil
+    ctx.fillRect(0, 0, pixelW, pixelH)
 
-      // Crisp unstretched subtle night-sky stars across upper aurora sky
-      ctx.fillStyle = 'rgba(216, 245, 238, 0.42)'
-      const starSeeds = [
-        [0.14, 0.28, 1.0], [0.29, 0.46, 0.85], [0.43, 0.22, 1.15], [0.58, 0.38, 0.9],
-        [0.74, 0.26, 1.1], [0.87, 0.48, 0.85], [0.21, 0.66, 0.9], [0.66, 0.62, 1.0],
-        [0.82, 0.72, 0.8], [0.36, 0.76, 0.85], [0.52, 0.54, 0.95], [0.09, 0.55, 0.8],
-      ] as const
-      for (const [sx, sy, sr] of starSeeds) {
-        ctx.beginPath()
-        ctx.arc(pixelW * sx, dy * sy, sr * dpr, 0, Math.PI * 2)
-        ctx.fill()
-      }
-    }
-
-    // Pass 2: Cinematic bokeh emerald forest depth extending smoothly from botY to pixelH (zero stretched streaks!)
-    const botY = dy + drawH
-    if (botY < pixelH) {
-      const extH = pixelH - botY
-      const forestSrcY = img.naturalHeight * 0.74
-      const forestSrcH = Math.max(2, img.naturalHeight - forestSrcY)
-      const naturalExtH = Math.max(extH + 28 * dpr, drawH * 0.34)
-      ctx.save()
-      ctx.beginPath()
-      ctx.rect(0, botY - 8 * dpr, pixelW, extH + 12 * dpr)
-      ctx.clip()
-      ctx.filter = `blur(${Math.round(14 * dpr)}px)`
-      ctx.translate(0, botY)
-      ctx.scale(1, -1)
-      ctx.drawImage(img, 0, forestSrcY, img.naturalWidth, forestSrcH, dx - 20 * dpr, -naturalExtH + 2 * dpr, drawW + 40 * dpr, naturalExtH)
-      ctx.restore()
-
-      const forestBlend = ctx.createLinearGradient(0, botY - 26 * dpr, 0, pixelH)
-      forestBlend.addColorStop(0, 'rgba(3, 14, 12, 0)')
-      forestBlend.addColorStop(0.28, 'rgba(4, 18, 15, 0.36)')
-      forestBlend.addColorStop(0.7, 'rgba(3, 13, 12, 0.68)')
-      forestBlend.addColorStop(1, 'rgba(2, 9, 10, 0.86)')
-      ctx.fillStyle = forestBlend
-      ctx.fillRect(0, botY - 26 * dpr, pixelW, extH + 28 * dpr)
-    }
-
-    // Pass 3: Crisp full-resolution central panorama frame right on top with whisper-soft edge melt
+    // Pass 2: Crisp central panorama frame right on top
     ctx.drawImage(img, dx, dy, drawW, drawH)
 
-    // Ultra-subtle seam-dissolve mists right at dy and botY (tinted to sky/forest, zero black bars!)
-    if (dy > 0) {
-      const topSeam = ctx.createLinearGradient(0, dy - 16 * dpr, 0, dy + 20 * dpr)
-      topSeam.addColorStop(0, 'rgba(7, 26, 28, 0)')
-      topSeam.addColorStop(0.48, 'rgba(7, 26, 28, 0.36)')
-      topSeam.addColorStop(1, 'rgba(7, 26, 28, 0)')
-      ctx.fillStyle = topSeam
-      ctx.fillRect(0, dy - 16 * dpr, pixelW, 36 * dpr)
+    // Pass 3: Symmetrical silky feather-dissolve on BOTH top (red area -> matches bottom yellow area!) & bottom edges
+    // Completely erases any horizontal boundary line at y = dy and y = dy + drawH at EVERY phone size!
+    const botY = dy + drawH
+    if (dy > -24 * dpr) {
+      const topClearY = Math.min(pixelH * 0.48, Math.max(dy + drawH * 0.24, dy + 64 * dpr))
+      const topFeather = ctx.createLinearGradient(0, 0, 0, topClearY)
+      const seamStop = clamp((dy + 2 * dpr) / Math.max(1, topClearY), 0.15, 0.78)
+      topFeather.addColorStop(0, 'rgba(3, 11, 14, 0.92)')
+      topFeather.addColorStop(Math.max(0.05, seamStop - 0.14), 'rgba(4, 15, 18, 0.86)')
+      topFeather.addColorStop(seamStop, 'rgba(5, 18, 21, 0.74)')
+      topFeather.addColorStop(Math.min(0.95, seamStop + 0.18), 'rgba(5, 18, 21, 0.28)')
+      topFeather.addColorStop(1, 'rgba(5, 18, 21, 0)')
+      ctx.fillStyle = topFeather
+      ctx.fillRect(0, 0, pixelW, topClearY + 2)
     }
-    if (botY < pixelH) {
-      const botSeam = ctx.createLinearGradient(0, botY - 22 * dpr, 0, botY + 18 * dpr)
-      botSeam.addColorStop(0, 'rgba(4, 18, 14, 0)')
-      botSeam.addColorStop(0.52, 'rgba(4, 18, 14, 0.44)')
-      botSeam.addColorStop(1, 'rgba(4, 18, 14, 0)')
-      ctx.fillStyle = botSeam
-      ctx.fillRect(0, botY - 22 * dpr, pixelW, 40 * dpr)
+
+    if (botY < pixelH + 24 * dpr) {
+      const botStartY = Math.max(pixelH * 0.54, Math.min(botY - drawH * 0.18, botY - 48 * dpr))
+      const botSpan = Math.max(1, pixelH - botStartY)
+      const botSeamStop = clamp((botY - botStartY) / botSpan, 0.18, 0.75)
+      const botFeather = ctx.createLinearGradient(0, botStartY, 0, pixelH)
+      botFeather.addColorStop(0, 'rgba(3, 12, 11, 0)')
+      botFeather.addColorStop(Math.max(0.06, botSeamStop - 0.16), 'rgba(3, 13, 12, 0.34)')
+      botFeather.addColorStop(botSeamStop, 'rgba(3, 12, 11, 0.78)')
+      botFeather.addColorStop(Math.min(0.96, botSeamStop + 0.2), 'rgba(2, 10, 10, 0.88)')
+      botFeather.addColorStop(1, 'rgba(2, 8, 9, 0.94)')
+      ctx.fillStyle = botFeather
+      ctx.fillRect(0, botStartY - 2, pixelW, botSpan + 4)
     }
   } else {
     ctx.drawImage(img, dx, dy, drawW, drawH)
