@@ -118,10 +118,13 @@ const iconSetMap: Record<IconSetKey, Array<{ icon: Component; posClass: string; 
 }
 
 const sectionRef = ref<HTMLElement | null>(null)
+const teamTrackRef = ref<HTMLElement | null>(null)
 const activeMemberId = ref<string | null>(null)
+const activeCarouselIdx = ref<number>(0)
 const poseIndex = ref<0 | 1>(0)
 const reducedMotion = ref(false)
 const exitProgress = ref(0)
+const { isMobile } = useDesktopFit()
 
 let poseTimer: ReturnType<typeof setInterval> | null = null
 let exitTarget = 0
@@ -192,6 +195,7 @@ function activateMember(id: string) {
 }
 
 function deactivateMember(id: string) {
+  if (isMobile.value) return
   if (activeMemberId.value !== id) return
   clearPoseTimer()
   activeMemberId.value = null
@@ -207,8 +211,55 @@ function toggleMemberTap(id: string) {
   }
 }
 
+function handleTeamTrackScroll() {
+  if (!isMobile.value || !teamTrackRef.value) return
+  const el = teamTrackRef.value
+  const cards = Array.from(el.children) as HTMLElement[]
+  if (!cards.length) return
+  const centerX = el.scrollLeft + el.clientWidth / 2
+  let closestIdx = 0
+  let bestDist = Infinity
+  cards.forEach((card, idx) => {
+    const dist = Math.abs(card.offsetLeft + card.offsetWidth / 2 - centerX)
+    if (dist < bestDist) {
+      bestDist = dist
+      closestIdx = idx
+    }
+  })
+  if (activeCarouselIdx.value !== closestIdx) {
+    activeCarouselIdx.value = closestIdx
+    const member = HOME_COPY.value.team.members[closestIdx]
+    if (member) activateMember(member.id)
+  }
+}
+
+function scrollToTeamMember(idx: number) {
+  const el = teamTrackRef.value
+  const member = HOME_COPY.value.team.members[idx]
+  if (member) activateMember(member.id)
+  activeCarouselIdx.value = idx
+  if (!el) return
+  const target = el.children[idx] as HTMLElement | undefined
+  if (!target) return
+  el.scrollTo({
+    left: target.offsetLeft - (el.clientWidth - target.offsetWidth) / 2,
+    behavior: settings.calmMotion.value || reducedMotion.value ? 'auto' : 'smooth',
+  })
+}
+
+watch(isMobile, (mobile) => {
+  if (mobile && !activeMemberId.value) {
+    const first = HOME_COPY.value.team.members[activeCarouselIdx.value] ?? HOME_COPY.value.team.members[0]
+    if (first) activateMember(first.id)
+  }
+})
+
 onMounted(() => {
   reducedMotion.value = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  if (window.innerWidth < 768) {
+    const first = HOME_COPY.value.team.members[0]
+    if (first) activateMember(first.id)
+  }
   measureExitProgress()
   exitProgress.value = exitTarget
   window.addEventListener('scroll', scheduleExitTick, { passive: true })
@@ -247,48 +298,52 @@ const scrollCueStyle = computed(() => {
   <section
     id="tim"
     ref="sectionRef"
-    class="relative pt-28 pb-36 bg-ground bg-signal-dots overflow-x-clip"
+    class="relative pt-16 pb-20 md:pt-28 md:pb-36 bg-ground bg-signal-dots overflow-x-clip"
   >
     <div
-      class="mx-auto max-w-frame px-8 will-change-[opacity,transform]"
+      class="mx-auto max-w-frame px-5 md:px-8 will-change-[opacity,transform]"
       :style="teamStageStyle"
     >
       <!-- Header -->
-      <div class="flex flex-row items-end justify-between gap-4 mb-20">
+      <div class="flex flex-col md:flex-row md:items-end justify-between gap-3 md:gap-4 mb-6 md:mb-20">
         <div>
           <p
             v-reveal="{ variant: 'up' }"
-            class="inline-flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.18em] text-mint mb-3"
+            class="inline-flex items-center gap-2 font-mono text-[10.5px] md:text-[11px] uppercase tracking-[0.18em] text-mint mb-3"
           >
             <span class="w-1.5 h-1.5 rounded-full bg-mint shadow-[0_0_8px_rgba(16,185,129,0.85)]" aria-hidden="true" />
             <span>{{ HOME_COPY.team.eyebrow }}</span>
           </p>
-          <h2 v-reveal="{ variant: 'up', delay: 80 }" class="font-editorial font-semibold text-ink-primary text-[42px] leading-[1.15] tracking-[-0.01em]">
+          <h2 v-reveal="{ variant: 'up', delay: 80 }" class="font-editorial font-semibold text-ink-primary text-[30px] sm:text-[36px] md:text-[42px] leading-[1.15] tracking-[-0.01em]">
             {{ HOME_COPY.team.headlinePrefix }}
             <span class="editorial-mint">{{ HOME_COPY.team.headlineAccent }}</span>
           </h2>
         </div>
-        <div class="flex flex-col items-end gap-1">
-          <span class="font-mono text-[11px] uppercase tracking-[0.12em] text-ink-muted">
+        <div class="flex flex-col items-start md:items-end gap-1">
+          <span class="font-mono text-[10.5px] md:text-[11px] uppercase tracking-[0.12em] text-ink-muted">
             4 MEMBERS · ROSUN GANK
           </span>
           <span class="font-mono text-[9.5px] uppercase tracking-[0.14em] text-ink-muted/70">
-            Hover or tap any card to meet us
+            {{ settings.t('Hover, swipe, or tap any card to meet us', 'Arahkan, geser, atau ketuk kartu untuk mengenal tim') }}
           </span>
         </div>
       </div>
 
-      <!-- 4 Concentric Hexagon Cards -> 3D Pop-Out Dual-Pose Portraits on Hover -->
-      <div class="grid grid-cols-4 gap-5 pt-4">
+      <!-- 4 Concentric Hexagon Cards -> 3D Pop-Out Dual-Pose Portraits (Equal-Height Swipeable Carousel on Mobile, 4-Col Grid on md+) -->
+      <div
+        ref="teamTrackRef"
+        class="flex items-stretch md:grid md:grid-cols-4 gap-4 md:gap-5 overflow-x-auto md:overflow-visible snap-x snap-mandatory -mx-5 px-5 md:mx-0 md:px-0 pt-16 md:pt-4 pb-3 md:pb-0 no-scrollbar"
+        @scroll.passive="handleTeamTrackScroll"
+      >
         <div
           v-for="(member, idx) in HOME_COPY.team.members"
           :key="member.id"
           v-reveal="{ variant: 'up', delay: idx * 80 }"
-          class="h-full"
+          class="flex flex-col shrink-0 w-[82vw] max-w-[330px] snap-center md:w-auto md:max-w-none"
         >
           <article
             tabindex="0"
-            class="team-member-card group h-full cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-mint/70"
+            class="team-member-card group flex-1 flex flex-col w-full cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-mint/70"
             :class="[
               activeMemberId === member.id ? 'is-active z-30' : 'z-10 hover:z-30',
             ]"
@@ -347,7 +402,7 @@ const scrollCueStyle = computed(() => {
             </div>
 
             <!-- Card Foreground Content (Overflow-Visible so Pop-Out Portrait Breaks Cleanly Above the Card Top Border!) -->
-            <div class="relative z-10 flex flex-col h-full">
+            <div class="relative z-10 flex flex-col flex-1">
               <!-- Top Visual Stage (Default: Concentric Glowing Hexagon Monogram | Hover: 3D Pop-Out Dual-Pose Portrait) -->
               <div class="relative h-[204px] flex items-center justify-center">
                 <!-- Default 3-Layer Concentric Hexagon Monogram (Recedes into Soft Halo Backdrop on Hover) -->
@@ -504,7 +559,7 @@ const scrollCueStyle = computed(() => {
                   {{ member.roleTag }}
                 </p>
 
-                <h3 class="mt-2 font-editorial font-semibold text-ink-primary text-[19px] sm:text-[20px] leading-snug">
+                <h3 class="mt-2 font-editorial font-semibold text-ink-primary text-[19px] sm:text-[20px] leading-snug min-h-[2.6em]">
                   {{ member.name }}
                 </h3>
 
@@ -519,6 +574,25 @@ const scrollCueStyle = computed(() => {
             </div>
           </article>
         </div>
+      </div>
+
+      <!-- Mobile-Only Team Carousel Dots (Jump directly to Azziz, Aprilianza, Bill, Nopri!) -->
+      <div
+        class="md:hidden mt-4 flex items-center justify-center gap-2"
+        role="tablist"
+        aria-label="Select team member"
+      >
+        <button
+          v-for="(member, idx) in HOME_COPY.team.members"
+          :key="`tdot-${member.id}`"
+          type="button"
+          role="tab"
+          :aria-selected="activeCarouselIdx === idx"
+          :aria-label="`Show ${member.name}`"
+          class="h-2.5 rounded-full transition-all cursor-pointer"
+          :class="activeCarouselIdx === idx ? 'w-7 bg-mint shadow-[0_0_12px_#10B981]' : 'w-2.5 bg-white/25'"
+          @click="scrollToTeamMember(idx)"
+        />
       </div>
 
       <!-- Animated Scroll Cue Beneath "The team behind..." (Fades Out Smoothly Before Demand Route Begins) -->

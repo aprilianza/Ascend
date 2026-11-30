@@ -136,14 +136,14 @@ onBeforeUnmount(() => {
         : undefined,
     ]"
   >
-    <div id="busy-header" class="mx-auto max-w-frame px-8">
+    <div id="busy-header" class="mx-auto max-w-frame px-5 md:px-8">
       <!-- Row 1: Precision-Aligned Left Headline & Right Editorial Explanation -->
-      <div class="grid grid-cols-12 gap-10 items-stretch">
+      <div class="grid grid-cols-1 md:grid-cols-12 gap-6 md:gap-10 items-stretch">
         <!-- Left Column: Street Reality + "Busy isn't room." -->
-        <div class="col-span-6 flex flex-col justify-between">
+        <div class="md:col-span-6 flex flex-col justify-between">
           <p
             v-reveal="{ variant: 'up' }"
-            class="inline-flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.18em] text-mint mb-4"
+            class="inline-flex items-center gap-2 font-mono text-[10.5px] md:text-[11px] uppercase tracking-[0.18em] text-mint mb-3 md:mb-4"
           >
             <span class="w-1.5 h-1.5 rounded-full bg-mint shadow-[0_0_8px_rgba(16,185,129,0.85)]" aria-hidden="true" />
             <span>{{ HOME_COPY.background.eyebrow }}</span>
@@ -151,7 +151,7 @@ onBeforeUnmount(() => {
 
           <h2
             v-reveal="{ variant: 'up', delay: 70 }"
-            class="font-display font-extrabold text-ink-primary tracking-[-0.03em] leading-[0.94] text-[88px]"
+            class="font-display font-extrabold text-ink-primary tracking-[-0.03em] leading-[0.94] text-[52px] sm:text-[68px] md:text-[88px]"
           >
             <span class="block">{{ HOME_COPY.background.headlinePrefix }}</span>
             <span class="editorial-mint block mt-1 text-[1.06em]">
@@ -163,13 +163,13 @@ onBeforeUnmount(() => {
         <!-- Right Column: Matched Eyebrow Rail + Editorial Paragraph -->
         <div
           v-reveal="{ variant: 'up', delay: 130 }"
-          class="col-span-6 flex flex-col justify-between border-l border-[#232836]/80 pl-10"
+          class="md:col-span-6 flex flex-col justify-between border-t border-[#232836]/80 pt-6 md:border-t-0 md:pt-0 md:border-l md:pl-10"
         >
-          <p class="font-mono text-[11px] uppercase tracking-[0.18em] text-ink-muted mb-4">
+          <p class="font-mono text-[10.5px] md:text-[11px] uppercase tracking-[0.18em] text-ink-muted mb-3 md:mb-4">
             {{ HOME_COPY.background.rightEyebrow }}
           </p>
 
-          <p class="font-sans text-[19.5px] leading-[1.68] text-ink-secondary max-w-[540px]">
+          <p class="font-sans text-[15.5px] sm:text-[17.5px] md:text-[19.5px] leading-[1.66] md:leading-[1.68] text-ink-secondary max-w-[540px]">
             {{ HOME_COPY.background.body }}
           </p>
         </div>
@@ -178,15 +178,15 @@ onBeforeUnmount(() => {
       <!-- Row 2: Ultra-Clean Full-Width Animated "BUSY ... ROOM" Spectrum Band Below Both Texts -->
       <div
         v-reveal="{ variant: 'up', delay: 180 }"
-        class="mt-14 pt-8 border-t border-[#232836]/80"
+        class="mt-10 md:mt-14 pt-6 md:pt-8 border-t border-[#232836]/80"
         @mouseenter="isHoverPaused = true"
         @mouseleave="isHoverPaused = false"
       >
         <!-- Single Clean Context Row: Concise Readout (left) + Minimal Stage Selector (right) -->
-        <div class="flex flex-row items-center justify-between gap-4 mb-7">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 md:gap-4 mb-6 md:mb-7">
           <div class="flex flex-wrap items-center gap-x-3 gap-y-1.5">
             <span
-              class="inline-flex items-center gap-2 font-mono text-[11.5px] font-bold uppercase tracking-[0.1em] transition-colors duration-500"
+              class="inline-flex items-center gap-2 font-mono text-[11px] md:text-[11.5px] font-bold uppercase tracking-[0.1em] transition-colors duration-500"
               :class="stageTheme.textClass"
             >
               <span
@@ -197,15 +197,15 @@ onBeforeUnmount(() => {
               {{ activeStage.ratioText }}
             </span>
 
-            <span class="inline text-[#34404F]" aria-hidden="true">·</span>
+            <span class="hidden sm:inline text-[#34404F]" aria-hidden="true">·</span>
 
-            <p class="font-sans text-[15px] text-ink-secondary">
+            <p class="font-sans text-[14px] md:text-[15px] text-ink-secondary">
               {{ activeStage.meaning }}
             </p>
           </div>
 
           <!-- Minimal Inline Stage Pills -->
-          <div class="inline-flex items-center gap-1 self-auto" role="tablist" aria-label="Area balance states">
+          <div class="inline-flex items-center gap-1 self-start md:self-auto" role="tablist" aria-label="Area balance states">
             <button
               v-for="(stage, idx) in stages"
               :key="stage.id"
@@ -319,9 +319,9 @@ onBeforeUnmount(() => {
             style="transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);"
             :class="
               activeStage.id === 'crowded'
-                ? '-translate-x-1/2'
+                ? '-translate-x-[22%] sm:-translate-x-1/2'
                 : activeStage.id === 'opportunity'
-                  ? '-translate-x-1/2'
+                  ? '-translate-x-[78%] sm:-translate-x-1/2'
                   : '-translate-x-1/2'
             "
             :style="{ left: `${activeStage.position}%` }"

@@ -1,10 +1,13 @@
 <script setup lang="ts">
 import {
+  ArrowLeftRight,
   ArrowRight,
+  ChevronDown,
   Search,
+  X,
 } from 'lucide-vue-next'
 import type { Meta } from '~/types/areas'
-import type { BusinessStationId } from '~/utils/businessStations'
+import { BUSINESS_STATIONS, type BusinessStationId } from '~/utils/businessStations'
 
 const settings = useAscendSettings()
 const HOME_COPY = computed(() => settings.homeCopy.value)
@@ -18,9 +21,26 @@ const props = defineProps<{
   swapPulseSide?: 'left' | 'right' | 'both' | null
 }>()
 
+const leftWingMeta = computed(() => BUSINESS_STATIONS.find(s => s.id === props.leftStation) ?? BUSINESS_STATIONS[0]!)
+const rightWingMeta = computed(() => BUSINESS_STATIONS.find(s => s.id === props.rightStation) ?? BUSINESS_STATIONS[5]!)
+
 const emit = defineEmits<{
   swapWings: []
+  selectStationForSide: [side: 'left' | 'right', id: BusinessStationId]
 }>()
+
+// Mobile-Only Click-to-Open Scrollable 8-Station Picker (replaces duplicate mobile bottom lineup!)
+const mobilePickerSide = ref<'left' | 'right' | null>(null)
+
+function toggleMobileStationPicker(side: 'left' | 'right') {
+  mobilePickerSide.value = mobilePickerSide.value === side ? null : side
+}
+
+function pickMobileStation(id: BusinessStationId) {
+  if (!mobilePickerSide.value) return
+  emit('selectStationForSide', mobilePickerSide.value, id)
+  mobilePickerSide.value = null
+}
 
 // =========================================================================
 // 1. SYNCHRONIZED 15-SECOND ASCEND POP-UP + TREASURE-HUNT UNDERLINE LOOP
@@ -30,6 +50,8 @@ const emit = defineEmits<{
 // =========================================================================
 const CYCLE_TOTAL_MS = 15000
 const EXIT_START_MS = 13400
+const CALM_CYCLE_TOTAL_MS = 28000
+const CALM_EXIT_START_MS = 26200
 
 const cycleKey = ref(0)
 const cyclePhase = ref<'enter' | 'exit'>('enter')
@@ -46,17 +68,20 @@ function clearCycleTimers() {
 
 function scheduleNextCycle() {
   clearCycleTimers()
-  if (reducedMotion || settings.calmMotion.value) return
+  if (reducedMotion) return
+
+  const exitDelay = settings.calmMotion.value ? CALM_EXIT_START_MS : EXIT_START_MS
+  const totalDelay = settings.calmMotion.value ? CALM_CYCLE_TOTAL_MS : CYCLE_TOTAL_MS
 
   exitTimeout = setTimeout(() => {
     cyclePhase.value = 'exit'
-  }, EXIT_START_MS)
+  }, exitDelay)
 
   repeatTimeout = setTimeout(() => {
     cyclePhase.value = 'enter'
     cycleKey.value++
     scheduleNextCycle()
-  }, CYCLE_TOTAL_MS)
+  }, totalDelay)
 }
 
 function replayAscendCycle() {
@@ -65,11 +90,9 @@ function replayAscendCycle() {
   scheduleNextCycle()
 }
 
-watch(settings.calmMotion, (calm) => {
-  if (calm) {
-    clearCycleTimers()
+watch(settings.calmMotion, () => {
+  if (!reducedMotion) {
     cyclePhase.value = 'enter'
-  } else if (!reducedMotion) {
     scheduleNextCycle()
   }
 })
@@ -189,13 +212,13 @@ const totalAreasFormatted = computed(() => {
 <template>
   <section
     id="beranda"
-    :class="fitReady && isCompact ? 'min-h-[740px] pt-24' : 'min-h-[calc(100svh-160px)] pt-24'"
+    :class="fitReady && isCompact ? 'min-h-[740px] pt-24' : 'min-h-0 md:min-h-[calc(100svh-160px)] pt-20 md:pt-24'"
     class="relative w-full bg-[#050C0F] overflow-x-clip flex flex-col justify-between"
   >
     <!-- 5 FLUID 60FPS BACKDROP SCENES + SMART TEXT-DIMMING VARIED-STYLE LUHUR MINT HEX CURSOR -->
     <HomeHeroBackdrop2D :wordmark-hovered="wordmarkHovered" />
 
-    <!-- LEFT & RIGHT INTERACTIVE 3D-HEX BUYER-SELLER WINGS (Closer to center controls, clickable to swap!) -->
+    <!-- LEFT & RIGHT INTERACTIVE 3D-HEX BUYER-SELLER WINGS (Absolute on md+; mirrored cleanly inline below on < md!) -->
     <HomeHeroAscendStoryTrial
       :left-station="props.leftStation"
       :right-station="props.rightStation"
@@ -204,14 +227,14 @@ const totalAreasFormatted = computed(() => {
     />
 
     <!-- ROCK-SOLID CENTERED FOREGROUND HERO STACK (Zero layout shift!) -->
-    <div class="relative z-20 mx-auto w-full max-w-frame px-8 flex-1 flex flex-col items-center justify-between text-center pt-2 pb-6">
+    <div class="relative z-20 mx-auto w-full max-w-frame px-4 md:px-8 flex-1 flex flex-col items-center justify-between text-center pt-2 pb-4 md:pb-6">
       <!-- TOP CLUSTER: Ornate Nusantara Filigree Eyebrow + Synced 15s ASCEND Wordmark + Treasure-Hunt Underline -->
       <div class="w-full flex flex-col items-center">
         <!-- Eyebrow flanked by glowing Nusantara botanical filigree wings -->
-        <div class="inline-flex items-center justify-center gap-4 font-mono text-[11px] uppercase tracking-[0.2em] text-[#34D399] whitespace-nowrap">
+        <div class="inline-flex items-center justify-center gap-1.5 sm:gap-2.5 md:gap-4 font-mono text-[8.5px] sm:text-[10px] md:text-[11px] uppercase tracking-[0.07em] sm:tracking-[0.14em] md:tracking-[0.2em] text-[#34D399] max-w-full">
           <svg
             viewBox="0 0 110 34"
-            class="block w-28 h-7 text-[#10B981] drop-shadow-[0_0_12px_rgba(16,185,129,0.62)] shrink-0"
+            class="block w-7 sm:w-16 md:w-28 h-3.5 sm:h-5 md:h-7 text-[#10B981] drop-shadow-[0_0_12px_rgba(16,185,129,0.62)] shrink-0"
             fill="none"
             aria-hidden="true"
           >
@@ -230,14 +253,14 @@ const totalAreasFormatted = computed(() => {
             <circle cx="104" cy="18" r="2" fill="#00E5A8" />
           </svg>
 
-          <span class="inline-flex items-center gap-2">
-            <UiKawungIcon :size="14" class="text-[#00E5A8] shrink-0" />
+          <span class="inline-flex items-center gap-1 sm:gap-2 whitespace-nowrap">
+            <UiKawungIcon :size="13" class="text-[#00E5A8] shrink-0" />
             <span>{{ HOME_COPY.hero.eyebrow }}</span>
           </span>
 
           <svg
             viewBox="0 0 110 34"
-            class="block w-28 h-7 text-[#10B981] drop-shadow-[0_0_12px_rgba(16,185,129,0.62)] shrink-0 -scale-x-100"
+            class="block w-7 sm:w-16 md:w-28 h-3.5 sm:h-5 md:h-7 text-[#10B981] drop-shadow-[0_0_12px_rgba(16,185,129,0.62)] shrink-0 -scale-x-100"
             fill="none"
             aria-hidden="true"
           >
@@ -261,7 +284,7 @@ const totalAreasFormatted = computed(() => {
         <div class="inline-flex flex-col items-stretch w-fit max-w-full mt-2">
           <div
             :key="`wordmark-${cycleKey}`"
-            class="relative inline-flex items-baseline justify-center select-none cursor-default pr-12"
+            class="relative inline-flex items-baseline justify-center select-none cursor-default pr-3 md:pr-12"
             :class="{ 'ascend-2d-hovered': wordmarkHovered }"
             aria-label="ASCEND"
             @mouseenter="wordmarkHovered = true"
@@ -279,7 +302,7 @@ const totalAreasFormatted = computed(() => {
               :key="`${item.char}-${cycleKey}`"
               class="font-display font-extrabold leading-[0.86] tracking-[-0.035em]"
               :class="[
-                fitReady && isCompact ? 'text-[152px]' : 'text-[clamp(46px,11vw,152px)]',
+                fitReady && isCompact ? 'text-[152px]' : 'text-[clamp(50px,15.5vw,152px)]',
                 cyclePhase === 'exit'
                   ? 'ascend-letter-sync-exit'
                   : cycleKey === 0
@@ -316,9 +339,9 @@ const totalAreasFormatted = computed(() => {
       </div>
 
       <!-- MIDDLE CLUSTER: 2-Line Headline, Subtitle, Segmented Pill (Live Mint vs Coming Soon Warm Amber) -->
-      <div class="w-full max-w-[980px] flex flex-col items-center -mt-2">
-        <h1 class="font-display font-extrabold text-ink-primary tracking-[-0.03em] leading-[1.08] text-[40px] drop-shadow-[0_6px_22px_rgba(0,0,0,0.85)]">
-          <span class="block whitespace-nowrap">{{ HOME_COPY.hero.headlineLine1 }}</span>
+      <div class="w-full max-w-[980px] flex flex-col items-center mt-1 md:-mt-2">
+        <h1 class="font-display font-extrabold text-ink-primary tracking-[-0.03em] leading-[1.1] md:leading-[1.08] text-[27px] sm:text-[34px] md:text-[40px] drop-shadow-[0_6px_22px_rgba(0,0,0,0.85)]">
+          <span class="block md:whitespace-nowrap">{{ HOME_COPY.hero.headlineLine1 }}</span>
           <span class="block mt-0.5">
             {{ HOME_COPY.hero.headlineLine2Prefix }}
             <span class="editorial-mint font-semibold tracking-[-0.01em] text-[1.1em]">
@@ -327,12 +350,12 @@ const totalAreasFormatted = computed(() => {
           </span>
         </h1>
 
-        <p class="mt-3 font-sans text-[15.5px] leading-[1.6] text-[#B8C7C4] max-w-[520px]">
+        <p class="mt-3 font-sans text-[14px] md:text-[15.5px] leading-[1.6] text-[#B8C7C4] max-w-[520px] px-1 md:px-0">
           {{ HOME_COPY.hero.subtitle }}
         </p>
 
         <!-- Segmented Business Type Pill (Coffee shop = Primary Mint LIVE, Eatery = Warm Amber COMING SOON) -->
-        <div class="relative mt-5 inline-flex flex-col items-center">
+        <div class="relative mt-5 inline-flex flex-col items-center max-w-full">
           <div
             class="inline-flex items-center p-1 rounded-full bg-[#0A181C]/90 border border-[#1E3B42] backdrop-blur-md shadow-[0_12px_34px_rgba(0,0,0,0.55)] max-w-full"
             role="group"
@@ -340,7 +363,7 @@ const totalAreasFormatted = computed(() => {
           >
             <button
               type="button"
-              class="inline-flex items-center px-5 py-2 rounded-full font-sans text-[13.5px] whitespace-nowrap transition-all duration-fast ease-signal bg-mint text-ink-dark font-bold shadow-[0_0_24px_rgba(16,185,129,0.5)]"
+              class="inline-flex items-center px-3.5 md:px-5 py-2 rounded-full font-sans text-[12.5px] md:text-[13.5px] whitespace-nowrap transition-all duration-fast ease-signal bg-mint text-ink-dark font-bold shadow-[0_0_24px_rgba(16,185,129,0.5)]"
               aria-pressed="true"
               @mouseenter="eateryTipVisible = false"
             >
@@ -349,7 +372,7 @@ const totalAreasFormatted = computed(() => {
 
             <button
               type="button"
-              class="inline-flex items-center gap-2 px-4 py-2 rounded-full font-sans text-[13.5px] whitespace-nowrap transition-all duration-fast ease-signal"
+              class="inline-flex items-center gap-1.5 md:gap-2 px-3 md:px-4 py-2 rounded-full font-sans text-[12.5px] md:text-[13.5px] whitespace-nowrap transition-all duration-fast ease-signal"
               :class="
                 eateryTipVisible
                   ? 'bg-[#191F29] text-[#E2E8F0] font-semibold'
@@ -363,13 +386,13 @@ const totalAreasFormatted = computed(() => {
               @click="toggleEateryTip"
             >
               <span>{{ HOME_COPY.hero.businessEatery }}</span>
-              <span class="px-2 py-0.5 rounded-full border border-dashed border-signal-amber/55 bg-signal-amber/15 font-mono text-[8.5px] font-bold tracking-[0.08em] text-signal-amber uppercase whitespace-nowrap">
+              <span class="px-1.5 md:px-2 py-0.5 rounded-full border border-dashed border-signal-amber/55 bg-signal-amber/15 font-mono text-[8px] md:text-[8.5px] font-bold tracking-[0.08em] text-signal-amber uppercase whitespace-nowrap">
                 {{ HOME_COPY.hero.comingSoon }}
               </span>
             </button>
           </div>
 
-          <!-- Compact Neutral-Grey Hover Info Card Directly Underneath Eatery (0px layout shift!) -->
+          <!-- Compact Neutral-Grey Hover/Tap Info Card Directly Underneath Eatery (0px layout shift!) -->
           <Transition
             enter-active-class="transition duration-200 ease-signal"
             enter-from-class="opacity-0 -translate-y-1 scale-[0.98]"
@@ -382,7 +405,7 @@ const totalAreasFormatted = computed(() => {
               v-if="eateryTipVisible"
               id="eatery-coming-soon-tip"
               role="tooltip"
-              class="absolute top-[calc(100%+10px)] left-1/2 -translate-x-1/2 z-40 w-[390px] rounded-xl bg-[#11151C]/95 border border-[#334155]/85 backdrop-blur-md px-3.5 py-2.5 text-left shadow-[0_16px_40px_rgba(0,0,0,0.78)]"
+              class="absolute top-[calc(100%+10px)] left-1/2 -translate-x-1/2 z-40 w-[min(92vw,390px)] rounded-xl bg-[#11151C]/95 border border-[#334155]/85 backdrop-blur-md px-3.5 py-2.5 text-left shadow-[0_16px_40px_rgba(0,0,0,0.78)]"
               @mouseenter="showEateryTip"
               @mouseleave="scheduleHideEateryTip"
             >
@@ -416,24 +439,24 @@ const totalAreasFormatted = computed(() => {
       </div>
 
       <!-- BOTTOM CLUSTER: Neutral-Grey Disabled Ask Ascend Bar (only COMING SOON label stays amber) -->
-      <div class="w-full max-w-[960px] flex flex-col items-center mt-5 pb-3">
+      <div class="w-full max-w-[960px] flex flex-col items-center mt-5 pb-2 md:pb-3">
         <div
           class="relative w-full max-w-[650px] flex flex-col items-center"
           @mouseleave="scheduleHideChatTip"
         >
           <form
-            class="relative z-10 w-full flex flex-row items-center gap-2"
+            class="relative z-10 w-full flex flex-col sm:flex-row items-stretch sm:items-center gap-2"
             @submit.prevent="submitChatPreview"
           >
             <div class="relative flex-1 min-w-0 group">
-              <div class="relative h-12 rounded-full bg-[#10141B]/90 border border-[#2C3544] group-focus-within:border-[#475569] pl-4 pr-3 flex items-center gap-2.5 backdrop-blur-md shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]">
+              <div class="relative h-12 rounded-full bg-[#10141B]/90 border border-[#2C3544] group-focus-within:border-[#475569] pl-3.5 md:pl-4 pr-2.5 md:pr-3 flex items-center gap-2 md:gap-2.5 backdrop-blur-md shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]">
                 <Search class="w-4 h-4 text-[#64748B] shrink-0" :stroke-width="2" />
                 <input
                   v-model="chatQuery"
                   type="text"
                   :placeholder="HOME_COPY.hero.chatPlaceholder"
                   aria-label="Ask Ascend preview input"
-                  class="flex-1 min-w-0 bg-transparent font-sans text-[13.5px] text-[#CBD5E1] placeholder:text-[#64748B] focus:outline-none"
+                  class="flex-1 min-w-0 bg-transparent font-sans text-[13px] md:text-[13.5px] text-[#CBD5E1] placeholder:text-[#64748B] focus:outline-none"
                   @focus="showChatTip()"
                 >
                 <span
@@ -447,7 +470,7 @@ const totalAreasFormatted = computed(() => {
 
             <button
               type="submit"
-              class="relative h-12 px-6 rounded-full border border-[#334155] bg-[#141922]/90 hover:bg-[#1E2532] hover:border-[#475569] text-[#94A3B8] hover:text-[#E2E8F0] shadow-[0_8px_22px_rgba(0,0,0,0.35)] transition-all duration-200 ease-signal flex flex-col items-center justify-center shrink-0 leading-none group cursor-pointer"
+              class="relative h-11 sm:h-12 px-5 md:px-6 rounded-full border border-[#334155] bg-[#141922]/90 hover:bg-[#1E2532] hover:border-[#475569] text-[#94A3B8] hover:text-[#E2E8F0] shadow-[0_8px_22px_rgba(0,0,0,0.35)] transition-all duration-200 ease-signal flex flex-row sm:flex-col items-center justify-center gap-1.5 sm:gap-0 shrink-0 leading-none group cursor-pointer"
               aria-label="Preview Ask Ascend"
               aria-describedby="ask-ascend-coming-soon-tip"
               @mouseenter="showChatTip()"
@@ -456,18 +479,18 @@ const totalAreasFormatted = computed(() => {
               <span class="font-mono text-[10.5px] font-bold uppercase tracking-[0.12em]">
                 Explore
               </span>
-              <span class="font-mono text-[8px] uppercase tracking-[0.1em] text-[#64748B] group-hover:text-[#94A3B8] mt-0.5">
+              <span class="font-mono text-[8.5px] sm:text-[8px] uppercase tracking-[0.1em] text-[#64748B] group-hover:text-[#94A3B8] sm:mt-0.5">
                 ({{ HOME_COPY.hero.chatSubmitLabel }})
               </span>
             </button>
           </form>
 
-          <div class="relative z-10 mt-2.5 flex flex-wrap items-center justify-center gap-2.5">
+          <div class="relative z-10 mt-2.5 flex flex-wrap items-center justify-center gap-2 md:gap-2.5">
             <button
               v-for="chip in HOME_COPY.hero.chatChips"
               :key="chip.id"
               type="button"
-              class="inline-flex items-center px-3.5 py-1.5 rounded-full border border-dashed bg-[#10141B]/80 backdrop-blur-sm font-mono text-[9.5px] tracking-[0.09em] transition-all duration-fast ease-signal cursor-pointer"
+              class="inline-flex items-center px-3 md:px-3.5 py-1.5 rounded-full border border-dashed bg-[#10141B]/80 backdrop-blur-sm font-mono text-[9px] md:text-[9.5px] tracking-[0.08em] md:tracking-[0.09em] transition-all duration-fast ease-signal cursor-pointer"
               :class="
                 hoveredChipHint === chip.hint && chatTipVisible
                   ? 'border-[#64748B] text-[#E2E8F0] bg-[#1C2430]/90'
@@ -512,6 +535,184 @@ const totalAreasFormatted = computed(() => {
               <p class="font-sans text-[11.5px] leading-snug text-[#94A3B8]">
                 {{ hoveredChipHint ?? HOME_COPY.hero.chatComingSoonBody }}
               </p>
+            </div>
+          </Transition>
+        </div>
+
+        <!-- Mobile-Only Interactive 2-Box Featured 3D-Hex Wings + Click-to-Open Scrollable 8-Station Picker -->
+        <div class="md:hidden mt-5 w-full max-w-[376px] space-y-2.5">
+          <div class="grid grid-cols-2 gap-3">
+            <button
+              type="button"
+              class="group relative overflow-hidden flex flex-col items-center rounded-2xl bg-[#0A161A]/80 border px-2 pt-3 pb-2.5 transition-all duration-200 cursor-pointer"
+              :class="
+                mobilePickerSide === 'left'
+                  ? 'border-[#00E5A8] bg-[#0D2124]/90 shadow-[0_0_24px_rgba(0,229,168,0.28)]'
+                  : 'border-mint/25 hover:border-mint/55'
+              "
+              :aria-expanded="mobilePickerSide === 'left'"
+              :aria-label="`Choose left station (currently ${leftWingMeta.label})`"
+              @click="toggleMobileStationPicker('left')"
+            >
+              <span class="absolute top-2 right-2 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-mint/15 border border-mint/40 font-mono text-[7.5px] font-bold tracking-[0.08em] text-[#00E5A8] uppercase">
+                <span>LEFT</span>
+                <ChevronDown
+                  class="w-2.5 h-2.5 transition-transform duration-200"
+                  :class="mobilePickerSide === 'left' ? 'rotate-180' : ''"
+                />
+              </span>
+              <span
+                v-if="props.swapPulseSide === 'left' || props.swapPulseSide === 'both'"
+                :key="`m-ring-l-${props.leftStation}`"
+                class="pointer-events-none absolute left-1/2 bottom-7 w-28 h-10 rounded-full border border-[#00E5A8]/80 wing-swap-ring"
+                aria-hidden="true"
+              />
+              <div class="relative w-full h-[108px] flex items-end justify-center">
+                <HomeNusantaraBusinessHexDiorama
+                  :station-id="props.leftStation"
+                  :highlighted="true"
+                  size="wing"
+                  :phase-offset="0"
+                />
+              </div>
+              <span class="mt-1 inline-flex items-center gap-1.5 font-mono text-[9.5px] font-semibold uppercase tracking-[0.14em] text-[#00E5A8]">
+                <span class="w-1.5 h-1.5 rounded-full bg-[#00E5A8]" />
+                <span>{{ leftWingMeta.label }}</span>
+              </span>
+            </button>
+
+            <button
+              type="button"
+              class="group relative overflow-hidden flex flex-col items-center rounded-2xl bg-[#0A161A]/80 border px-2 pt-3 pb-2.5 transition-all duration-200 cursor-pointer"
+              :class="
+                mobilePickerSide === 'right'
+                  ? 'border-[#00E5A8] bg-[#0D2124]/90 shadow-[0_0_24px_rgba(0,229,168,0.28)]'
+                  : 'border-mint/25 hover:border-mint/55'
+              "
+              :aria-expanded="mobilePickerSide === 'right'"
+              :aria-label="`Choose right station (currently ${rightWingMeta.label})`"
+              @click="toggleMobileStationPicker('right')"
+            >
+              <span class="absolute top-2 right-2 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-mint/15 border border-mint/40 font-mono text-[7.5px] font-bold tracking-[0.08em] text-[#00E5A8] uppercase">
+                <span>RIGHT</span>
+                <ChevronDown
+                  class="w-2.5 h-2.5 transition-transform duration-200"
+                  :class="mobilePickerSide === 'right' ? 'rotate-180' : ''"
+                />
+              </span>
+              <span
+                v-if="props.swapPulseSide === 'right' || props.swapPulseSide === 'both'"
+                :key="`m-ring-r-${props.rightStation}`"
+                class="pointer-events-none absolute left-1/2 bottom-7 w-28 h-10 rounded-full border border-[#00E5A8]/80 wing-swap-ring"
+                aria-hidden="true"
+              />
+              <div class="relative w-full h-[108px] flex items-end justify-center">
+                <HomeNusantaraBusinessHexDiorama
+                  :station-id="props.rightStation"
+                  :highlighted="true"
+                  size="wing"
+                  :phase-offset="2"
+                />
+              </div>
+              <span class="mt-1 inline-flex items-center gap-1.5 font-mono text-[9.5px] font-semibold uppercase tracking-[0.14em] text-[#00E5A8]">
+                <span class="w-1.5 h-1.5 rounded-full bg-[#00E5A8]" />
+                <span>{{ rightWingMeta.label }}</span>
+              </span>
+            </button>
+          </div>
+
+          <!-- Tap Hint When Picker Closed -->
+          <p
+            v-if="!mobilePickerSide"
+            class="font-mono text-[9px] uppercase tracking-[0.14em] text-[#7A989E]"
+          >
+            {{ settings.t('Tap either box to choose a business model', 'Ketuk salah satu kotak untuk pilih model usaha') }}
+          </p>
+
+          <!-- Click-to-Open Scrollable 8-Station Selector Box -->
+          <Transition
+            enter-active-class="transition duration-220 ease-signal"
+            enter-from-class="opacity-0 -translate-y-2 scale-[0.98]"
+            enter-to-class="opacity-100 translate-y-0 scale-100"
+            leave-active-class="transition duration-160 ease-signal"
+            leave-from-class="opacity-100 translate-y-0 scale-100"
+            leave-to-class="opacity-0 -translate-y-2 scale-[0.98]"
+          >
+            <div
+              v-if="mobilePickerSide"
+              role="dialog"
+              :aria-label="mobilePickerSide === 'left' ? 'Choose left business model' : 'Choose right business model'"
+              class="rounded-2xl bg-[#0B1519]/96 backdrop-blur-xl border border-mint/40 p-3 shadow-[0_22px_52px_rgba(0,0,0,0.82),0_0_24px_rgba(16,185,129,0.14)] text-left"
+            >
+              <div class="flex items-center justify-between gap-2 pb-2.5 mb-2.5 border-b border-white/10">
+                <span class="inline-flex items-center gap-1.5 font-mono text-[9.5px] font-bold uppercase tracking-[0.12em] text-[#00E5A8]">
+                  <span class="w-1.5 h-1.5 rounded-full bg-[#00E5A8]" />
+                  <span>
+                    {{
+                      mobilePickerSide === 'left'
+                        ? settings.t('Select Left Box Model', 'Pilih Model Kotak Kiri')
+                        : settings.t('Select Right Box Model', 'Pilih Model Kotak Kanan')
+                    }}
+                  </span>
+                </span>
+                <div class="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    class="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-white/[0.06] border border-white/15 font-mono text-[8.5px] uppercase tracking-[0.08em] text-[#CBD5E1] cursor-pointer"
+                    @click="emit('swapWings'); mobilePickerSide = null"
+                  >
+                    <ArrowLeftRight class="w-2.5 h-2.5 text-mint" />
+                    <span>{{ settings.t('Swap', 'Tukar') }}</span>
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Close selector"
+                    class="w-6 h-6 rounded-full bg-white/[0.06] border border-white/10 flex items-center justify-center text-[#94A3B8] cursor-pointer"
+                    @click="mobilePickerSide = null"
+                  >
+                    <X class="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
+
+              <!-- Scrollable List of All 8 Animated 3D-Hex Business Stations -->
+              <div class="max-h-[268px] overflow-y-auto grid grid-cols-2 gap-2 pr-0.5">
+                <button
+                  v-for="(st, sIdx) in BUSINESS_STATIONS"
+                  :key="`mpick-${st.id}`"
+                  type="button"
+                  class="relative flex flex-col items-center justify-end gap-1 py-2 px-1.5 rounded-xl border transition-all cursor-pointer"
+                  :class="
+                    (mobilePickerSide === 'left' && props.leftStation === st.id) || (mobilePickerSide === 'right' && props.rightStation === st.id)
+                      ? 'bg-[#0F272B]/90 border-[#00E5A8]/80 shadow-[0_0_16px_rgba(0,229,168,0.18)]'
+                      : props.leftStation === st.id || props.rightStation === st.id
+                        ? 'bg-[#0D1E22]/70 border-mint/35'
+                        : 'bg-[#081014]/80 border-white/[0.08] hover:border-mint/45'
+                  "
+                  @click="pickMobileStation(st.id)"
+                >
+                  <span
+                    v-if="props.leftStation === st.id || props.rightStation === st.id"
+                    class="absolute top-1.5 right-1.5 px-1.5 py-0.5 rounded-full bg-mint/15 border border-mint/45 font-mono text-[7px] font-bold tracking-[0.08em] text-[#00E5A8] uppercase"
+                  >
+                    {{ props.leftStation === st.id ? 'LEFT' : 'RIGHT' }}
+                  </span>
+                  <div class="h-[88px] w-full flex items-end justify-center">
+                    <HomeNusantaraBusinessHexDiorama
+                      :station-id="st.id"
+                      :highlighted="props.leftStation === st.id || props.rightStation === st.id"
+                      size="strip"
+                      :phase-offset="sIdx"
+                    />
+                  </div>
+                  <span class="font-mono text-[10px] font-semibold tracking-[0.12em] uppercase text-[#E2F7F1]">
+                    {{ st.label }}
+                  </span>
+                  <span class="font-sans text-[9px] text-[#7D9CA2] leading-tight text-center">
+                    {{ st.hint }}
+                  </span>
+                </button>
+              </div>
             </div>
           </Transition>
         </div>

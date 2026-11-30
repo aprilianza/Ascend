@@ -159,20 +159,20 @@ const WAYPOINTS = [
         </circle>
       </g>
 
-      <!-- Continuous Living Scout Pulse (Active during hold phase unless Calm Animations is enabled) -->
-      <g v-if="props.cyclePhase === 'enter' && !settings.calmMotion.value" class="treasure-comet-loop">
-        <circle r="5.5" fill="rgba(251, 191, 36, 0.36)" filter="url(#treasure-mint-glow)">
+      <!-- Continuous Living Scout Pulse (Active during hold phase; calmer pace when Calm Animations is enabled) -->
+      <g v-if="props.cyclePhase === 'enter'" class="treasure-comet-loop">
+        <circle r="5.5" :fill="settings.calmMotion.value ? 'rgba(251, 191, 36, 0.24)' : 'rgba(251, 191, 36, 0.36)'" filter="url(#treasure-mint-glow)">
           <animateMotion
-            :dur="props.energized || xHovered ? '1.8s' : '3.6s'"
+            :dur="settings.calmMotion.value ? '6.4s' : props.energized || xHovered ? '1.8s' : '3.6s'"
             begin="2.8s"
             repeatCount="indefinite"
           >
             <mpath :href="`#ascend-treasure-path-${props.cycleKey}`" />
           </animateMotion>
         </circle>
-        <circle r="2.6" fill="#ECFDF5">
+        <circle r="2.6" fill="#ECFDF5" :fill-opacity="settings.calmMotion.value ? '0.72' : '1'">
           <animateMotion
-            :dur="props.energized || xHovered ? '1.8s' : '3.6s'"
+            :dur="settings.calmMotion.value ? '6.4s' : props.energized || xHovered ? '1.8s' : '3.6s'"
             begin="2.8s"
             repeatCount="indefinite"
           >

@@ -5,6 +5,7 @@ const {
   viewportW,
   viewportH,
   fitReady,
+  isMobile,
   isCompact,
   homeZoom,
   homeStickyHeightPx,
@@ -111,10 +112,10 @@ function drawPortal(p: number) {
   // Beat 1 (0.06 -> 0.26): concentric hexagons emerge smoothly FIRST with zero text yet
   // Beat 2 (0.26 -> 0.72): hexagons stay alive around "THE COUNTING LAYER"
   // Beat 3 (0.72 -> 0.90 on flexible/compact): full smooth fade-out into #0F1115 before Solution takes over
-  const hexEnter = reducedMotion.value ? 1 : smoothstep(0.06, 0.26, p)
-  const hexExit = reducedMotion.value || !(fitReady.value && isCompact.value)
+  const hexEnter = reducedMotion.value ? 1 : smoothstep(0.05, 0.24, p)
+  const hexExit = reducedMotion.value || !(fitReady.value && (isCompact.value || isMobile.value))
     ? 1
-    : 1 - smoothstep(0.72, 0.9, p)
+    : 1 - smoothstep(0.76, 0.94, p)
   const hexAlpha = hexEnter * hexExit
   if (hexAlpha <= 0.004) {
     ctx.restore()
@@ -351,12 +352,17 @@ const layerTitleStyle = computed(() => {
   }
   const p = renderedP.value
   const compact = fitReady.value && isCompact.value
-  const reveal = smoothstep(compact ? 0.26 : 0.32, compact ? 0.48 : 0.6, p)
-  const exitFade = compact ? 1 - smoothstep(0.68, 0.86, p) : 1
+  const mobile = fitReady.value && isMobile.value
+  const reveal = smoothstep(mobile ? 0.14 : compact ? 0.26 : 0.32, mobile ? 0.34 : compact ? 0.48 : 0.6, p)
+  const exitFade = mobile
+    ? 1 - smoothstep(0.74, 0.9, p)
+    : compact
+      ? 1 - smoothstep(0.68, 0.86, p)
+      : 1
   const opacity = reveal * exitFade
-  // Keep "THE COUNTING LAYER" safely inside 390px viewports with generous side padding
+  // Keep "THE COUNTING LAYER" safely inside compact viewports with generous side padding
   const titleBoost = compact ? clamp(0.42 / homeZoom.value, 1, 1.24) : 1
-  const scale = lerp(0.88, 1.02, smoothstep(0.28, 0.96, p)) * titleBoost
+  const scale = lerp(0.9, 1.02, smoothstep(mobile ? 0.14 : 0.28, 0.96, p)) * titleBoost
   const risePx = lerp(18, 0, reveal) - (1 - exitFade) * 14
   return {
     opacity: opacity.toFixed(4),
@@ -439,7 +445,7 @@ onBeforeUnmount(() => {
         ? { height: `${homePortalSectionHeightPx}px` }
         : undefined,
     ]"
-    :class="reducedMotion ? 'h-[480px]' : fitReady && isCompact ? '' : 'h-[205vh]'"
+    :class="reducedMotion ? 'h-[480px]' : fitReady && isCompact ? '' : 'h-[168svh] md:h-[205vh]'"
   >
     <!-- Smooth Pinned Concentric Hexagon Stage: dark breath -> hexagons -> title -> natural unstick into Solution -->
     <div
@@ -458,21 +464,30 @@ onBeforeUnmount(() => {
         aria-hidden="true"
       />
 
-      <!-- The Counting Layer Title Reveal (stays 100% crisp and scrolls smoothly upward with its hexagons) -->
+      <!-- The Counting Layer Title Reveal (100% luminous across desktop & Android/Samsung mobile browsers!) -->
       <div
-        class="pointer-events-none absolute inset-0 z-10 flex flex-col items-center justify-center text-center px-6 will-change-[opacity,transform]"
+        class="pointer-events-none absolute inset-0 z-10 flex flex-col items-center justify-center text-center px-5 md:px-6 will-change-[opacity,transform]"
         :style="layerTitleStyle"
       >
-        <div class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-[#091513]/85 border border-mint/40 font-mono text-[10px] uppercase tracking-[0.2em] text-mint backdrop-blur-sm">
-          <UiKawungIcon :size="13" class="text-mint" />
+        <div
+          class="pointer-events-none absolute w-[min(90vw,540px)] h-44 rounded-full blur-3xl opacity-75"
+          style="background: radial-gradient(ellipse at center, rgba(6, 10, 15, 0.82) 0%, rgba(6, 10, 15, 0.35) 55%, transparent 80%);"
+          aria-hidden="true"
+        />
+
+        <div class="relative inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-[#091513]/90 border border-mint/45 font-mono text-[10px] uppercase tracking-[0.16em] md:tracking-[0.2em] text-mint backdrop-blur-sm shadow-[0_0_20px_rgba(16,185,129,0.22)]">
+          <UiKawungIcon :size="13" class="text-mint shrink-0" />
           <span>{{ HOME_COPY.portal.layerTag }}</span>
         </div>
 
-        <h2 class="mt-4 font-display font-extrabold text-[62px] tracking-[0.04em] leading-[1.04] bg-gradient-to-r from-[#14B8A6] via-[#F8FAFC] to-[#10B981] bg-clip-text text-transparent drop-shadow-[0_6px_28px_rgba(16,185,129,0.22)]">
+        <h2
+          class="relative mt-4 font-display font-extrabold text-[34px] sm:text-[48px] md:text-[62px] tracking-[0.04em] leading-[1.06] text-[#F2FDF9]"
+          style="text-shadow: 0 0 30px rgba(16, 185, 129, 0.48), 0 0 12px rgba(20, 184, 166, 0.36), 0 6px 24px rgba(0, 0, 0, 0.88);"
+        >
           {{ HOME_COPY.portal.title }}
         </h2>
 
-        <p class="mt-3.5 max-w-lg font-sans text-[16px] leading-relaxed text-[#CBD5E1]/90">
+        <p class="relative mt-3.5 max-w-[330px] sm:max-w-md md:max-w-lg font-sans text-[14px] md:text-[16px] leading-relaxed text-[#E2E8F0]">
           {{ HOME_COPY.portal.subtitle }}
         </p>
       </div>

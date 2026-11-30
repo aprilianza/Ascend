@@ -82,7 +82,8 @@ let resizeObserver: ResizeObserver | null = null
 let intersectionObserver: IntersectionObserver | null = null
 let isVisible = true
 let prefersReducedMotion = false
-let startTime = 0
+let lastFrameTime = 0
+let animClockMs = 0
 
 let width = 1440
 let height = 900
@@ -116,8 +117,9 @@ function smoothstep(t: number): number {
 }
 
 // Compute exact silky crossfade weights (0..1) for all 5 sequential scenes
+// Calm animations slows the clock smoothly instead of freezing/removing Scenes 2..5!
 function getSceneWeights(elapsedMs: number): [number, number, number, number, number] {
-  if (prefersReducedMotion || settings.calmMotion.value) return [1, 0, 0, 0, 0]
+  if (prefersReducedMotion) return [1, 0, 0, 0, 0]
 
   const totalCycle = SCENE_COUNT * SCENE_DURATION_MS
   const cyclePos = ((elapsedMs % totalCycle) + totalCycle) % totalCycle
@@ -362,12 +364,14 @@ function renderBusinessSkylineScene(ctx: CanvasRenderingContext2D, now: number, 
 
   const drawFlankBars = (mirrored: boolean) => {
     const capPoints: Array<{ x: number; y: number }> = []
+    const isNarrow = width < 640
+    const specs = isNarrow ? leftSpecs.slice(0, 5) : leftSpecs
 
-    for (let i = 0; i < leftSpecs.length; i++) {
-      const sp = leftSpecs[i]!
+    for (let i = 0; i < specs.length; i++) {
+      const sp = specs[i]!
       const phaseOffset = mirrored ? sp.phase + 1.35 : sp.phase
       const x = (mirrored ? 1 - sp.xPct - sp.wPct : sp.xPct) * width
-      const w = Math.max(16, sp.wPct * width)
+      const w = Math.max(isNarrow ? 8 : 16, sp.wPct * width)
 
       // Smooth compound business growth wave (organic rise & pull-back!)
       const waveA = Math.sin(t * sp.freq + phaseOffset)
@@ -488,11 +492,12 @@ function renderBusinessSkylineScene(ctx: CanvasRenderingContext2D, now: number, 
 function renderSpatialHexScannerScene(ctx: CanvasRenderingContext2D, now: number, alpha: number) {
   if (alpha <= 0.005) return
 
-  const hexR = width < 640 ? 34 : 46
+  const isNarrow = width < 640
+  const hexR = isNarrow ? 28 : 46
   const hexW = SQRT3 * hexR
   const rowStep = 1.5 * hexR
   const cxCenter = width * 0.5
-  const cyCenter = height * 0.48
+  const cyCenter = height * (isNarrow ? 0.43 : 0.48)
   const maxDist = Math.hypot(cxCenter, cyCenter)
 
   const rows = Math.ceil(height / rowStep) + 2
@@ -626,12 +631,14 @@ function renderSpatialHexScannerScene(ctx: CanvasRenderingContext2D, now: number
 function renderMarketWavesScene(ctx: CanvasRenderingContext2D, now: number, alpha: number) {
   if (alpha <= 0.005) return
 
+  const isNarrow = width < 640
+  const ampScale = isNarrow ? 0.72 : 1
   const t = now * 0.00085
-  const midY = height * 0.62
+  const midY = height * (isNarrow ? 0.56 : 0.62)
 
   // Faint horizontal measurement grid lines (clean analytical clarity!)
   for (let i = -2; i <= 2; i++) {
-    const gy = midY + i * 74
+    const gy = midY + i * (isNarrow ? 58 : 74)
     ctx.strokeStyle = `rgba(16, 185, 129, ${(0.055 * alpha).toFixed(3)})`
     ctx.lineWidth = 1
     ctx.beginPath()
@@ -642,10 +649,10 @@ function renderMarketWavesScene(ctx: CanvasRenderingContext2D, now: number, alph
 
   // 5 Silky Layered Harmonic Demand Waves gliding smoothly across the viewport
   const waves = [
-    { amp: 46, freq: 0.0028, speed: 1.0, offsetY: -36, rgb: '16, 185, 129', lineAlpha: 0.26, fill: true },
-    { amp: 34, freq: 0.0036, speed: -0.75, offsetY: 12, rgb: '0, 229, 168', lineAlpha: 0.22, fill: false },
-    { amp: 28, freq: 0.0044, speed: 0.6, offsetY: 48, rgb: '20, 184, 166', lineAlpha: 0.18, fill: false },
-    { amp: 24, freq: 0.0031, speed: 0.9, offsetY: -68, rgb: '245, 158, 11', lineAlpha: 0.18, fill: false },
+    { amp: 46 * ampScale, freq: 0.0028, speed: 1.0, offsetY: -36 * ampScale, rgb: '16, 185, 129', lineAlpha: 0.26, fill: true },
+    { amp: 34 * ampScale, freq: 0.0036, speed: -0.75, offsetY: 12 * ampScale, rgb: '0, 229, 168', lineAlpha: 0.22, fill: false },
+    { amp: 28 * ampScale, freq: 0.0044, speed: 0.6, offsetY: 48 * ampScale, rgb: '20, 184, 166', lineAlpha: 0.18, fill: false },
+    { amp: 24 * ampScale, freq: 0.0031, speed: 0.9, offsetY: -68 * ampScale, rgb: '245, 158, 11', lineAlpha: 0.18, fill: false },
   ]
 
   for (const wv of waves) {
@@ -689,7 +696,7 @@ function renderMarketWavesScene(ctx: CanvasRenderingContext2D, now: number, alph
     const ms = milestones[i]!
     const mx = ms.frac * width
     const slope = -((mx / width) - 0.5) * 72
-    const my = midY - 36 + slope + Math.sin(mx * 0.0028 + t) * 46 + Math.cos(mx * 0.00154 - t * 0.6) * 17.5
+    const my = midY - 36 * ampScale + slope + Math.sin(mx * 0.0028 + t) * (46 * ampScale) + Math.cos(mx * 0.00154 - t * 0.6) * (17.5 * ampScale)
     const rgb = ms.tone === 'amber' ? '251, 191, 36' : '0, 229, 168'
 
     // Delicate vertical drop line down to baseline
@@ -733,10 +740,11 @@ function renderMarketWavesScene(ctx: CanvasRenderingContext2D, now: number, alph
 function renderTopoCompassScene(ctx: CanvasRenderingContext2D, now: number, alpha: number) {
   if (alpha <= 0.005) return
 
+  const isNarrow = width < 640
   const t = now * 0.00055
   const cx = width * 0.5
-  const cy = height * 0.49
-  const maxR = Math.min(width, height) * 0.52
+  const cy = height * (isNarrow ? 0.44 : 0.49)
+  const maxR = Math.min(width, height) * (isNarrow ? 0.46 : 0.52)
 
   // 7 Silky Organic Geographic Elevation Contour Loops (Bandung Basin Topography!)
   for (let ring = 1; ring <= 7; ring++) {
@@ -747,11 +755,11 @@ function renderTopoCompassScene(ctx: CanvasRenderingContext2D, now: number, alph
     const steps = 96
     for (let s = 0; s <= steps; s++) {
       const ang = (s / steps) * Math.PI * 2
-      const deform = Math.sin(ang * 3 + t + ring * 0.65) * 18
-        + Math.cos(ang * 5 - t * 0.8 + ring) * 10
-        + Math.sin(ang * 2 + ring * 1.1) * 24
-      const rx = (baseR + deform) * 1.38
-      const ry = (baseR + deform) * 0.82
+      const deform = Math.sin(ang * 3 + t + ring * 0.65) * (isNarrow ? 12 : 18)
+        + Math.cos(ang * 5 - t * 0.8 + ring) * (isNarrow ? 7 : 10)
+        + Math.sin(ang * 2 + ring * 1.1) * (isNarrow ? 15 : 24)
+      const rx = (baseR + deform) * (isNarrow ? 1.1 : 1.38)
+      const ry = (baseR + deform) * (isNarrow ? 0.92 : 0.82)
       const px = cx + Math.cos(ang) * rx
       const py = cy + Math.sin(ang) * ry
       if (s === 0) ctx.moveTo(px, py)
@@ -818,36 +826,50 @@ function renderFrame(now: number) {
   const ctx = canvas.getContext('2d')
   if (!ctx) return
 
-  if (startTime === 0) startTime = now
-  const elapsed = now - startTime
+  const isCalm = settings.calmMotion.value
+  const speedMul = isCalm ? 0.42 : 1
+  const dtMs = lastFrameTime > 0 ? Math.min(64, Math.max(0, now - lastFrameTime)) : 16
+  lastFrameTime = now
+  if (!prefersReducedMotion) {
+    animClockMs += dtMs * speedMul
+  }
+  const clockNow = animClockMs
+  const calmAlphaMul = isCalm ? 0.72 : 1
 
   ctx.clearRect(0, 0, width, height)
 
   // Compute synchronized silky crossfade weights for all 5 scenes
-  const [wIndo, wSkyline, wRadar, wWaves, wTopo] = getSceneWeights(elapsed)
+  const [wIndo, wSkyline, wRadar, wWaves, wTopo] = getSceneWeights(clockNow)
 
   // Sync Scene 1 (Indonesia Outline DOM/SVG) smoothly with exact same curve
-  if (Math.abs(indonesiaOpacity.value - wIndo) > 0.004) {
-    indonesiaOpacity.value = wIndo
+  const targetIndoOpacity = wIndo * calmAlphaMul
+  if (Math.abs(indonesiaOpacity.value - targetIndoOpacity) > 0.004) {
+    indonesiaOpacity.value = targetIndoOpacity
   }
 
   // Render active 60fps Canvas Scenes (Scenes 2, 3, 4, 5)
-  if (wSkyline > 0.005) renderBusinessSkylineScene(ctx, now, wSkyline)
-  if (wRadar > 0.005) renderSpatialHexScannerScene(ctx, now, wRadar)
-  if (wWaves > 0.005) renderMarketWavesScene(ctx, now, wWaves)
-  if (wTopo > 0.005) renderTopoCompassScene(ctx, now, wTopo)
+  if (wSkyline > 0.005) renderBusinessSkylineScene(ctx, clockNow, wSkyline * calmAlphaMul)
+  if (wRadar > 0.005) renderSpatialHexScannerScene(ctx, clockNow, wRadar * calmAlphaMul)
+  if (wWaves > 0.005) renderMarketWavesScene(ctx, clockNow, wWaves * calmAlphaMul)
+  if (wTopo > 0.005) renderTopoCompassScene(ctx, clockNow, wTopo * calmAlphaMul)
 
   // -------------------------------------------------------------------------
   // STICKY FLEXIBLE CURSOR HEXAGON CLUSTER (NEVER resets when scenes change!)
   // -------------------------------------------------------------------------
   if (!hasUserMoved) {
-    // Only before user's very first mouse move: gentle resting anchor in lower-right
-    targetX = width * (width < 640 ? 0.8 : 0.85)
-    targetY = height * 0.72
-    cursorVisibility += (0.55 - cursorVisibility) * 0.06
+    // Only before user's very first pointer move: subtle resting anchor (gentle orbit on mobile)
+    if (width < 640) {
+      targetX = width * (0.78 + 0.08 * Math.sin(clockNow * 0.00055))
+      targetY = height * (0.74 + 0.06 * Math.cos(clockNow * 0.00042))
+      cursorVisibility += ((isCalm ? 0.28 : 0.42) - cursorVisibility) * 0.06
+    } else {
+      targetX = width * 0.85
+      targetY = height * 0.72
+      cursorVisibility += ((isCalm ? 0.38 : 0.55) - cursorVisibility) * 0.06
+    }
   } else if (pointerInside) {
     // Locked to user's actual pointer, even when mouse pauses or scenes cycle!
-    cursorVisibility += (1 - cursorVisibility) * 0.1
+    cursorVisibility += ((isCalm ? 0.68 : 1) - cursorVisibility) * 0.1
   } else {
     // Smooth fade out when cursor leaves Hero completely (zero teleporting!)
     cursorVisibility += (0 - cursorVisibility) * 0.07
@@ -960,7 +982,7 @@ function renderFrame(now: number) {
     }
 
     if (closestCell && cursorVisibility > 0.1) {
-      const pulse = prefersReducedMotion ? 1 : 0.86 + 0.14 * Math.sin(now * 0.0055)
+      const pulse = prefersReducedMotion ? 1 : 0.86 + 0.14 * Math.sin(clockNow * 0.0055)
       const activeBorderAlpha = 0.42 * pulse * cursorVisibility * (0.24 + 0.76 * textClearanceFactor)
       drawHexPath(ctx, closestCell.cx, closestCell.cy, hexR - 1.6)
       ctx.strokeStyle = `rgba(0, 229, 168, ${activeBorderAlpha.toFixed(3)})`
@@ -996,8 +1018,8 @@ function renderFrame(now: number) {
   for (let i = 0; i < fireflies.length; i++) {
     const p = fireflies[i]!
     if (!prefersReducedMotion) {
-      p.x += p.vx + Math.sin(now * 0.0006 + p.phase) * 0.12
-      p.y += p.vy
+      p.x += (p.vx + Math.sin(clockNow * 0.0006 + p.phase) * 0.12) * speedMul
+      p.y += p.vy * speedMul
       if (p.y < -16) {
         p.y = height + 14
         p.x = Math.random() * width
@@ -1006,10 +1028,10 @@ function renderFrame(now: number) {
       if (p.x > width + 16) p.x = -14
     }
 
-    const flicker = prefersReducedMotion || settings.calmMotion.value
-      ? 0.55
-      : 0.4 + 0.6 * (0.5 + 0.5 * Math.sin(now * p.speed + p.phase))
-    const a = p.baseAlpha * flicker
+    const flicker = prefersReducedMotion
+      ? 0.65
+      : 0.4 + 0.6 * (0.5 + 0.5 * Math.sin(clockNow * p.speed + p.phase))
+    const a = p.baseAlpha * flicker * calmAlphaMul
     const rgb = p.tone === 'amber'
       ? '251, 191, 36'
       : p.tone === 'bright'
@@ -1032,22 +1054,14 @@ function renderFrame(now: number) {
     ctx.fill()
   }
 
-  if (!prefersReducedMotion && !settings.calmMotion.value) {
+  if (!prefersReducedMotion) {
     rafId = window.requestAnimationFrame(renderFrame)
   }
 }
 
-watch(settings.calmMotion, (calm) => {
-  if (calm) {
-    if (rafId !== null) {
-      window.cancelAnimationFrame(rafId)
-      rafId = null
-    }
-    ripples.length = 0
-    cellAlphas.clear()
-    indonesiaOpacity.value = 1
-    scheduleRender()
-  } else if (isVisible) {
+watch(settings.calmMotion, () => {
+  lastFrameTime = 0
+  if (isVisible) {
     scheduleRender()
   }
 })
@@ -1207,7 +1221,7 @@ onBeforeUnmount(() => {
       class="absolute inset-0 flex items-center justify-center will-change-[opacity]"
       :style="{ opacity: indonesiaOpacity }"
     >
-      <div class="relative w-[92%] max-w-[1300px] aspect-[1270/510]">
+      <div class="relative w-[114%] sm:w-[96%] md:w-[92%] max-w-[1300px] aspect-[1270/510] -translate-y-10 md:translate-y-0">
         <!-- Pure Crisp Coastline Outline Only (No heavy filled blob, reduced opacity!) -->
         <img
           src="/images/indonesia-map-outline.png"
@@ -1279,28 +1293,26 @@ onBeforeUnmount(() => {
               class="animate-dash-flow-slow"
             />
 
-            <template v-if="!settings.calmMotion.value">
-              <circle r="2.2" fill="#00E5A8" filter="url(#indo-outline-glow)">
-                <animateMotion dur="6.2s" repeatCount="indefinite">
-                  <mpath href="#indo-route-1" />
-                </animateMotion>
-              </circle>
-              <circle r="2.2" fill="#34D399" filter="url(#indo-outline-glow)">
-                <animateMotion dur="6.8s" begin="1s" repeatCount="indefinite">
-                  <mpath href="#indo-route-2" />
-                </animateMotion>
-              </circle>
-              <circle r="2.1" fill="#FBBF24" filter="url(#indo-outline-glow)">
-                <animateMotion dur="7.8s" begin="1.5s" repeatCount="indefinite">
-                  <mpath href="#indo-route-3" />
-                </animateMotion>
-              </circle>
-              <circle r="2" fill="#00E5A8" filter="url(#indo-outline-glow)">
-                <animateMotion dur="9.2s" begin="0.5s" repeatCount="indefinite">
-                  <mpath href="#indo-route-4" />
-                </animateMotion>
-              </circle>
-            </template>
+            <circle r="2.2" fill="#00E5A8" :fill-opacity="settings.calmMotion.value ? '0.62' : '1'" filter="url(#indo-outline-glow)">
+              <animateMotion :dur="settings.calmMotion.value ? '12.4s' : '6.2s'" repeatCount="indefinite">
+                <mpath href="#indo-route-1" />
+              </animateMotion>
+            </circle>
+            <circle r="2.2" fill="#34D399" :fill-opacity="settings.calmMotion.value ? '0.62' : '1'" filter="url(#indo-outline-glow)">
+              <animateMotion :dur="settings.calmMotion.value ? '13.6s' : '6.8s'" begin="1s" repeatCount="indefinite">
+                <mpath href="#indo-route-2" />
+              </animateMotion>
+            </circle>
+            <circle r="2.1" fill="#FBBF24" :fill-opacity="settings.calmMotion.value ? '0.62' : '1'" filter="url(#indo-outline-glow)">
+              <animateMotion :dur="settings.calmMotion.value ? '15.6s' : '7.8s'" begin="1.5s" repeatCount="indefinite">
+                <mpath href="#indo-route-3" />
+              </animateMotion>
+            </circle>
+            <circle r="2" fill="#00E5A8" :fill-opacity="settings.calmMotion.value ? '0.62' : '1'" filter="url(#indo-outline-glow)">
+              <animateMotion :dur="settings.calmMotion.value ? '18.4s' : '9.2s'" begin="0.5s" repeatCount="indefinite">
+                <mpath href="#indo-route-4" />
+              </animateMotion>
+            </circle>
           </g>
 
           <g v-for="city in INDONESIA_CITIES" :key="city.id">

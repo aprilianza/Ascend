@@ -2,7 +2,9 @@
 import {
   AlertTriangle,
   ArrowLeftRight,
+  Check,
   Compass,
+  Download,
   MapPin,
   MousePointerClick,
   Trash2,
@@ -10,6 +12,7 @@ import {
 } from 'lucide-vue-next'
 import type { ShortlistItem } from '~/composables/useShortlist'
 import type { AreaFeature } from '~/types/areas'
+import { downloadShortlistCsv } from '~/utils/exportDownloads'
 import { formatExpectedCount } from '~/utils/mapPatterns'
 
 const props = withDefaults(
@@ -33,6 +36,18 @@ const emit = defineEmits<{
 
 const settings = useAscendSettings()
 const pendingRemove = ref<ShortlistItem | null>(null)
+const justDownloaded = ref(false)
+let downloadTimer: ReturnType<typeof setTimeout> | null = null
+
+function handleDownloadShortlist() {
+  if (!props.items.length) return
+  downloadShortlistCsv(props.items, settings.locale.value)
+  justDownloaded.value = true
+  if (downloadTimer) clearTimeout(downloadTimer)
+  downloadTimer = setTimeout(() => {
+    justDownloaded.value = false
+  }, 2400)
+}
 
 function openRemoveConfirm(item: ShortlistItem) {
   pendingRemove.value = item
@@ -60,6 +75,7 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', onKeydown)
+  if (downloadTimer) clearTimeout(downloadTimer)
 })
 </script>
 
@@ -197,8 +213,25 @@ onBeforeUnmount(() => {
       </template>
     </div>
 
-    <!-- Bottom Elongated Full-Width Compare Button with Dashed COMING SOON Inside (Matches Wireframe!) -->
-    <div class="shrink-0 px-5 py-3.5 border-t border-white/10 bg-[#0D121A]/95 backdrop-blur-md space-y-1.5">
+    <!-- Bottom Action Bar: Live Download CSV + Disabled Compare Preview -->
+    <div class="shrink-0 px-5 py-3.5 border-t border-white/10 bg-[#0D121A]/95 backdrop-blur-md space-y-2">
+      <button
+        v-if="items.length > 0"
+        type="button"
+        class="btn-mint w-full h-11 px-4 text-[13px] font-bold shadow-[0_0_20px_rgba(16,185,129,0.3)] cursor-pointer"
+        @click="handleDownloadShortlist"
+      >
+        <Check v-if="justDownloaded" class="w-4 h-4 shrink-0" />
+        <Download v-else class="w-4 h-4 shrink-0" />
+        <span>
+          {{
+            justDownloaded
+              ? settings.t('Shortlist CSV downloaded!', 'CSV daftar pendek terunduh!')
+              : settings.t(`Download shortlist CSV (${items.length})`, `Unduh daftar pendek CSV (${items.length})`)
+          }}
+        </span>
+      </button>
+
       <button
         type="button"
         disabled

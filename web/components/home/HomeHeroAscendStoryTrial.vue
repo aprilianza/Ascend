@@ -16,9 +16,9 @@ const rightMeta = computed(() => BUSINESS_STATIONS.find(s => s.id === props.righ
 </script>
 
 <template>
-  <!-- LEFT & RIGHT 3D-HEX BUYER-SELLER SHOWCASE WINGS (Positioned closer to center bar, clickable to swap!) -->
+  <!-- LEFT & RIGHT 3D-HEX BUYER-SELLER SHOWCASE WINGS (Absolute side wings on md+, rendered inline in HomeHero on < md!) -->
   <div
-    class="pointer-events-none block absolute inset-0 z-30 overflow-hidden select-none"
+    class="hidden md:block pointer-events-none absolute inset-0 z-30 overflow-hidden select-none"
     aria-hidden="false"
   >
     <!-- LEFT WING SHOWCASE (Positioned closer to central search capsule on xl/2xl!) -->

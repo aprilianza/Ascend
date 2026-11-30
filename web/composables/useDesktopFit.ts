@@ -1,6 +1,7 @@
 export const HOME_DESIGN_WIDTH = 1400
 export const MAP_HEADER_DESIGN_WIDTH = 1280
 export const LOADER_DESIGN_WIDTH = 1180
+export const MOBILE_BREAKPOINT = 768
 
 function clamp(val: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, val))
@@ -9,8 +10,10 @@ function clamp(val: number, min: number, max: number): number {
 let listenerAttached = false
 
 /**
- * Shared viewport scaler so compact/mobile web viewports fit the composed
- * desktop website layout edge to edge without altering >= 1280px desktop.
+ * Shared viewport layout resolver:
+ * - < 768px (isMobile): Dedicated native mobile web experience (zero zoomed-out shrink!)
+ * - 768px..1279px (isCompact): Smooth desktop-fit scaler for tablets & narrow desktop windows
+ * - >= 1280px: Full native desktop layout untouched
  */
 export function useDesktopFit() {
   const viewportW = useState<number>('ascend-fit-vw', () => 1440)
@@ -25,7 +28,7 @@ export function useDesktopFit() {
     viewportH.value = h
     fitReady.value = true
 
-    const zoom = w < 1280 ? clamp(w / HOME_DESIGN_WIDTH, 0.22, 1) : 1
+    const zoom = w >= MOBILE_BREAKPOINT && w < 1280 ? clamp(w / HOME_DESIGN_WIDTH, 0.22, 1) : 1
     document.documentElement.style.setProperty('--ascend-home-zoom', zoom.toFixed(5))
   }
 
@@ -38,7 +41,9 @@ export function useDesktopFit() {
     }
   })
 
-  const isCompact = computed(() => fitReady.value && viewportW.value < 1280)
+  const isMobile = computed(() => fitReady.value && viewportW.value < MOBILE_BREAKPOINT)
+
+  const isCompact = computed(() => fitReady.value && viewportW.value >= MOBILE_BREAKPOINT && viewportW.value < 1280)
 
   const homeZoom = computed(() =>
     isCompact.value ? clamp(viewportW.value / HOME_DESIGN_WIDTH, 0.22, 1) : 1,
@@ -122,6 +127,7 @@ export function useDesktopFit() {
     viewportW,
     viewportH,
     fitReady,
+    isMobile,
     isCompact,
     isTallCompact,
     homeZoom,

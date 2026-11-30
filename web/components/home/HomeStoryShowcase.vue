@@ -126,7 +126,7 @@ function computeVisualState(p: number) {
   const zoomT = clamp((p - 0.12) / (0.72 - 0.12), 0, 1)
   const zoomEase = 1 - Math.pow(1 - zoomT, 2.3)
   const isPortrait = typeof window !== 'undefined' && window.innerWidth < window.innerHeight
-  const startZoom = isPortrait ? 2.55 : 2.18
+  const startZoom = isPortrait ? 1.85 : 2.18
   const baseScale = startZoom - (startZoom - 1.0) * zoomEase
 
   // Subtle GTA VI recede during the blackout fade-out (0.78 -> 0.98)
@@ -188,6 +188,10 @@ function drawCanvas(force = false) {
   if (viewAspect >= FRAME_ASPECT) {
     baseW = pixelW
     baseH = pixelW / FRAME_ASPECT
+  } else if (viewAspect < 1) {
+    // Portrait phone: give cinematic vertical presence while smoothly pulling back to show Bandung skyline
+    baseH = Math.max(pixelW / FRAME_ASPECT, pixelH * 0.54)
+    baseW = baseH * FRAME_ASPECT
   } else {
     baseW = pixelW
     baseH = pixelW / FRAME_ASPECT
@@ -411,7 +415,7 @@ onBeforeUnmount(() => {
     ref="sectionRef"
     :aria-label="HOME_COPY.storyShowcase.ariaLabel"
     class="relative z-10 w-full bg-[#020406] select-none"
-    :class="reducedMotion ? 'h-[78svh] min-h-[460px]' : fitReady && isCompact ? '' : 'h-[470vh]'"
+    :class="reducedMotion ? 'h-[78svh] min-h-[460px]' : fitReady && isCompact ? '' : 'h-[260svh] md:h-[470vh]'"
     :style="!reducedMotion && fitReady && isCompact && homeStorySectionHeightPx ? { height: `${homeStorySectionHeightPx}px` } : undefined"
   >
     <!-- Pinned Full-Viewport Cinema Stage -->
@@ -466,11 +470,11 @@ onBeforeUnmount(() => {
         </div>
       </div>
 
-      <!-- Ultra-Minimal Bottom Scroll Progress Hairline (stacked cleanly above Skip button on narrow viewports) -->
+      <!-- Ultra-Minimal Bottom Scroll Progress Hairline (stacked cleanly above Skip button on mobile) -->
       <div
         v-if="!reducedMotion"
         class="pointer-events-none absolute inset-x-0 z-10 flex flex-col items-center gap-2.5 px-6"
-        :class="fitReady && isCompact && viewportW < 640 ? '' : 'bottom-9'"
+        :class="fitReady && isCompact && viewportW < 640 ? '' : 'bottom-20 md:bottom-9'"
         :style="{
           opacity: hudOpacity.toFixed(4),
           bottom: fitReady && isCompact && viewportW < 640 ? `${Math.round(62 / homeZoom)}px` : undefined,
@@ -501,10 +505,10 @@ onBeforeUnmount(() => {
         aria-hidden="true"
       />
 
-      <!-- Sleek Floating "Skip this clip" Action Button (centered below bar on mobile, bottom-right on desktop) -->
+      <!-- Sleek Floating "Skip this clip" Action Button (centered bottom on mobile, bottom-right on desktop) -->
       <div
         v-if="!reducedMotion"
-        class="absolute bottom-8 right-8 z-30 transition-none"
+        class="absolute bottom-6 left-1/2 -translate-x-1/2 md:left-auto md:translate-x-0 md:bottom-8 md:right-8 z-30 transition-none"
         :class="skipButtonOpacity > 0.08 ? 'pointer-events-auto' : 'pointer-events-none'"
         :style="{
           opacity: skipButtonOpacity.toFixed(4),

@@ -5,7 +5,7 @@ import { LABEL_META } from '~/utils/uiCopy'
 
 const settings = useAscendSettings()
 const HOME_COPY = computed(() => settings.homeCopy.value)
-const { fitReady, isCompact, homeSolutionOverlapPx, homeSolutionPadTopPx } = useDesktopFit()
+const { fitReady, isMobile, isCompact, homeSolutionOverlapPx, homeSolutionPadTopPx } = useDesktopFit()
 
 type FilterKey = 'all' | 'opportunity' | 'fair' | 'crowded' | 'not_enough_demand' | 'low_confidence'
 
@@ -348,8 +348,8 @@ const summaryStats = computed(() => {
   <section
     id="solusi"
     ref="sectionRef"
-    class="relative z-20 pb-24"
-    :class="fitReady && isCompact ? 'motion-reduce:mt-0 motion-reduce:pt-16' : 'motion-safe:-mt-[28vh] motion-safe:pt-[24vh] motion-reduce:mt-0 motion-reduce:pt-16'"
+    class="relative z-20 pb-16 md:pb-24"
+    :class="fitReady && isCompact ? 'motion-reduce:mt-0 motion-reduce:pt-16' : 'mt-0 pt-10 md:motion-safe:-mt-[28vh] md:motion-safe:pt-[24vh] motion-reduce:mt-0 motion-reduce:pt-16'"
     :style="[
       { background: 'linear-gradient(180deg, rgba(15, 17, 21, 0) 0%, rgba(15, 17, 21, 0) 26%, rgba(15, 17, 21, 0.85) 48%, #0F1115 62%, #0F1115 100%)' },
       fitReady && isCompact && homeSolutionPadTopPx !== null
@@ -357,24 +357,24 @@ const summaryStats = computed(() => {
         : undefined,
     ]"
   >
-    <div class="mx-auto max-w-frame px-8">
-      <div class="grid grid-cols-12 gap-8 items-start">
+    <div class="mx-auto max-w-frame px-5 md:px-8">
+      <div class="grid grid-cols-1 md:grid-cols-12 gap-7 md:gap-8 items-start">
         <!-- Left 4 cols -->
-        <div v-reveal="{ variant: 'up' }" class="col-span-4 sticky top-28">
-          <div class="border-l-2 border-mint pl-5">
-            <p class="font-mono text-[11px] uppercase tracking-[0.16em] text-mint mb-3">
+        <div v-reveal="{ variant: 'up' }" class="md:col-span-4 md:sticky md:top-28">
+          <div class="border-l-2 border-mint pl-4 md:pl-5">
+            <p class="font-mono text-[10.5px] md:text-[11px] uppercase tracking-[0.16em] text-mint mb-2.5 md:mb-3">
               {{ HOME_COPY.solution.eyebrow }}
             </p>
-            <h2 class="font-display font-extrabold text-ink-primary text-[54px] leading-[1.03] tracking-[-0.03em]">
+            <h2 class="font-display font-extrabold text-ink-primary text-[38px] sm:text-[46px] md:text-[54px] leading-[1.03] tracking-[-0.03em]">
               {{ HOME_COPY.solution.headlinePrefix }}
               <span class="editorial-mint block mt-1 text-[1.06em]">
                 {{ HOME_COPY.solution.headlineAccent }}
               </span>
             </h2>
-            <div class="mt-5 w-16 h-[2px] bg-gradient-to-r from-mint-teal to-mint" />
+            <div class="mt-4 md:mt-5 w-16 h-[2px] bg-gradient-to-r from-mint-teal to-mint" />
           </div>
 
-          <p class="mt-6 font-sans text-[15.5px] leading-[1.68] text-ink-secondary">
+          <p class="mt-5 md:mt-6 font-sans text-[14.5px] md:text-[15.5px] leading-[1.68] text-ink-secondary">
             {{ HOME_COPY.solution.lead }}
           </p>
 
@@ -441,7 +441,7 @@ const summaryStats = computed(() => {
         <!-- Right 8 cols: Frosted Smoked-Glass Interactive Showcase Card -->
         <div
           v-reveal="{ variant: 'scale', delay: 110 }"
-          class="col-span-8 relative"
+          class="md:col-span-8 relative"
         >
           <!-- Ambient Backlight Orbs Behind the Frosted Glass (gives true optical refraction depth) -->
           <div
@@ -464,18 +464,18 @@ const summaryStats = computed(() => {
             <!-- Glass diagonal top specular reflection -->
             <div class="solution-glass-reflection" aria-hidden="true" />
 
-            <div class="relative z-10 p-7">
+            <div class="relative z-10 p-4 sm:p-6 md:p-7">
               <!-- Card Top Header: Title + Auto-Cycling Mode Indicator -->
-              <div class="flex flex-row items-center justify-between gap-4 pb-5 border-b border-white/10">
+              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 md:gap-4 pb-4 md:pb-5 border-b border-white/10">
                 <div>
-                  <h3 class="font-editorial font-semibold text-ink-primary text-[23px] leading-snug">
+                  <h3 class="font-editorial font-semibold text-ink-primary text-[20px] md:text-[23px] leading-snug">
                     {{ HOME_COPY.solution.cardTitle }}
                   </h3>
                 </div>
 
-                <div class="flex items-center self-auto shrink-0">
+                <div class="flex items-center self-start sm:self-auto shrink-0 max-w-full">
                   <div
-                    class="inline-flex items-center p-1 rounded-full bg-[#090D13]/80 border border-white/10 backdrop-blur-md"
+                    class="inline-flex items-center p-1 rounded-full bg-[#090D13]/80 border border-white/10 backdrop-blur-md max-w-full"
                     role="tablist"
                     aria-label="Map view mode"
                   >
@@ -483,7 +483,7 @@ const summaryStats = computed(() => {
                       type="button"
                       role="tab"
                       :aria-selected="viewMode === 'seen'"
-                      class="relative overflow-hidden px-3.5 py-1.5 rounded-full font-mono text-[11px] uppercase tracking-[0.08em] transition-all duration-fast ease-signal cursor-pointer"
+                      class="relative overflow-hidden px-3 md:px-3.5 py-1.5 rounded-full font-mono text-[10px] md:text-[11px] uppercase tracking-[0.06em] md:tracking-[0.08em] transition-all duration-fast ease-signal cursor-pointer whitespace-nowrap"
                       :class="
                         viewMode === 'seen'
                           ? 'bg-white/15 text-ink-primary border border-white/20 shadow-[inset_0_1px_0_rgba(255,255,255,0.2)]'
@@ -504,7 +504,7 @@ const summaryStats = computed(() => {
                       type="button"
                       role="tab"
                       :aria-selected="viewMode === 'counted'"
-                      class="px-3.5 py-1.5 rounded-full font-mono text-[11px] uppercase font-bold tracking-[0.08em] transition-all duration-fast ease-signal cursor-pointer"
+                      class="px-3 md:px-3.5 py-1.5 rounded-full font-mono text-[10px] md:text-[11px] uppercase font-bold tracking-[0.06em] md:tracking-[0.08em] transition-all duration-fast ease-signal cursor-pointer whitespace-nowrap"
                       :class="
                         viewMode === 'counted'
                           ? 'bg-mint text-ink-dark shadow-[0_0_20px_rgba(16,185,129,0.4)]'
@@ -519,7 +519,7 @@ const summaryStats = computed(() => {
               </div>
 
               <!-- 19-Cell Hex Cluster Interactive Frosted-Glass Stage -->
-              <div class="mt-5 relative rounded-2xl solution-glass-well overflow-hidden">
+              <div class="mt-4 md:mt-5 relative rounded-2xl solution-glass-well overflow-hidden">
                 <div class="absolute inset-0 bg-tenun-lattice opacity-85 pointer-events-none" aria-hidden="true" />
 
                 <!-- Subtle live geospatial radar sweep across hex field -->
@@ -532,8 +532,8 @@ const summaryStats = computed(() => {
 
                 <div class="relative">
                   <svg
-                    viewBox="0 0 600 350"
-                    class="w-full h-[355px] relative z-10"
+                    :viewBox="fitReady && isMobile ? '46 10 340 330' : '0 0 600 350'"
+                    class="w-full h-[270px] sm:h-[310px] md:h-[355px] relative z-10"
                     fill="none"
                     role="img"
                     aria-label="Nineteen-cell animated hexagon cluster cycling through Ascend area filters"
@@ -632,8 +632,8 @@ const summaryStats = computed(() => {
                       </g>
                     </g>
 
-                    <!-- Dynamic animated leader line pointing from spotlighted hexagon to right frosted glass card -->
-                    <g class="inline transition-all duration-500">
+                    <!-- Dynamic animated leader line pointing from spotlighted hexagon to right frosted glass card (Desktop md+) -->
+                    <g class="hidden md:inline transition-all duration-500">
                       <polyline
                         :points="leaderPoints.polyline"
                         :stroke="activeAccentColor"
@@ -652,9 +652,9 @@ const summaryStats = computed(() => {
                     </g>
                   </svg>
 
-                  <!-- Floating Frosted Glass Callout Card (Right side of hex cluster) -->
+                  <!-- Floating Frosted Glass Callout Card (Cleanly below hex cluster on mobile, floating right on md+!) -->
                   <div
-                    class="block absolute top-[21%] right-6 z-20 w-[236px] rounded-xl p-3.5 solution-glass-callout transition-all duration-500"
+                    class="relative mx-3 mb-3 md:mx-0 md:mb-0 md:absolute md:top-[21%] md:right-6 z-20 md:w-[236px] rounded-xl p-3.5 solution-glass-callout transition-all duration-500"
                     :style="{ borderColor: `${activeAccentColor}55` }"
                   >
                     <div class="flex items-center gap-2 mb-1.5">

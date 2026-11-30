@@ -58,30 +58,30 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <section id="fitur" class="relative py-24 bg-ground bg-signal-dots">
-    <div class="mx-auto max-w-frame px-8">
+  <section id="fitur" class="relative py-16 md:py-24 bg-ground bg-signal-dots">
+    <div class="mx-auto max-w-frame px-5 md:px-8">
       <!-- Header -->
-      <div class="max-w-3xl mb-14">
+      <div class="max-w-3xl mb-9 md:mb-14">
         <p
           v-reveal="{ variant: 'up' }"
-          class="inline-flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.18em] text-mint mb-3"
+          class="inline-flex items-center gap-2 font-mono text-[10.5px] md:text-[11px] uppercase tracking-[0.18em] text-mint mb-3"
         >
           <span class="w-1.5 h-1.5 rounded-full bg-mint shadow-[0_0_8px_rgba(16,185,129,0.85)]" aria-hidden="true" />
           <span>{{ HOME_COPY.features.eyebrow }}</span>
         </p>
-        <h2 v-reveal="{ variant: 'up', delay: 80 }" class="font-editorial font-semibold text-ink-primary text-[42px] leading-[1.15] tracking-[-0.01em]">
+        <h2 v-reveal="{ variant: 'up', delay: 80 }" class="font-editorial font-semibold text-ink-primary text-[30px] sm:text-[36px] md:text-[42px] leading-[1.15] tracking-[-0.01em]">
           {{ HOME_COPY.features.headlinePrefix }}
           <span class="editorial-mint">{{ HOME_COPY.features.headlineAccent }}</span>{{ HOME_COPY.features.headlineSuffix }}
         </h2>
       </div>
 
-      <!-- Symmetric 2 - 3 - 2 Bento Grid (Hover Lift, Ambient Bubble Backdrop, Shadow-Separated Tinted Visuals) -->
-      <div class="grid grid-cols-12 gap-5">
+      <!-- Symmetric 2 - 3 - 2 Bento Grid (Full 1-col stack on mobile, exact 12-col bento on md+!) -->
+      <div class="grid grid-cols-1 md:grid-cols-12 gap-4 md:gap-5">
         <div
           v-for="(card, idx) in HOME_COPY.features.items"
           :key="card.id"
           v-reveal="{ variant: 'up', delay: idx * 65 }"
-          :class="card.cols"
+          :class="card.cols === 'col-span-6' ? 'md:col-span-6' : 'md:col-span-4'"
           class="h-full"
         >
           <!-- ==================== LIVE AVAILABLE CARDS (01, 02, 03) ==================== -->
@@ -90,8 +90,8 @@ onBeforeUnmount(() => {
             :to="card.href ?? '/map'"
             :class="
               card.layout === 'horizontal'
-                ? 'grid grid-cols-12 min-h-[262px]'
-                : 'flex flex-col justify-between min-h-[346px]'
+                ? 'flex flex-col md:grid md:grid-cols-12 min-h-0 md:min-h-[262px]'
+                : 'flex flex-col justify-between min-h-0 md:min-h-[346px]'
             "
             class="feat-bento-live group block h-full w-full"
           >
@@ -111,9 +111,9 @@ onBeforeUnmount(() => {
               />
             </div>
 
-            <!-- HORIZONTAL LIVE CARDS (01 Labeled Map & 02 Area Card): Dark Copy Left, Primary-Mint Visual Right Separated by Shadow -->
+            <!-- HORIZONTAL LIVE CARDS (01 Labeled Map & 02 Area Card): Mobile = Visual Top / Text Bottom; Desktop md+ = Copy Left / Visual Right -->
             <template v-if="card.layout === 'horizontal'">
-              <div class="relative z-20 col-span-6 p-7 flex flex-col justify-between bg-[#0E141C]/90">
+              <div class="order-2 md:order-1 relative z-20 md:col-span-6 px-6 pb-6 pt-3 md:p-7 flex flex-col justify-between bg-[#0E141C]/95 md:bg-[#0E141C]/90">
                 <div>
                   <div class="flex items-center justify-between gap-2">
                     <span class="inline-flex items-center gap-1.5 font-mono text-[9.5px] uppercase tracking-[0.12em] text-mint whitespace-nowrap">
@@ -125,7 +125,7 @@ onBeforeUnmount(() => {
                     </span>
                   </div>
 
-                  <h3 class="mt-4 font-editorial font-semibold text-ink-primary text-[24px] leading-snug inline-flex items-center gap-2.5">
+                  <h3 class="mt-3 md:mt-4 font-editorial font-semibold text-ink-primary text-[22px] md:text-[24px] leading-snug inline-flex items-center gap-2.5">
                     <span>{{ card.title }}</span>
                     <span
                       class="inline-flex items-center justify-center w-5 h-5 rounded-full bg-mint/20 border border-mint/60 text-mint shadow-[0_0_12px_rgba(16,185,129,0.35)] shrink-0"
@@ -135,14 +135,14 @@ onBeforeUnmount(() => {
                     </span>
                   </h3>
 
-                  <p class="mt-2.5 font-sans text-[14px] leading-[1.64] text-ink-secondary">
+                  <p class="mt-2 md:mt-2.5 font-sans text-[13.5px] md:text-[14px] leading-[1.64] text-ink-secondary">
                     {{ card.description }}
                   </p>
                 </div>
               </div>
 
               <!-- Primary-Mint Tinted Animation Panel Separated Purely by Soft Cast Shadow -->
-              <div class="feat-visual-mint relative col-span-6 min-h-full flex items-center justify-center overflow-hidden px-4 py-4">
+              <div class="order-1 md:order-2 feat-visual-mint relative md:col-span-6 min-h-[196px] md:min-h-full flex items-center justify-center overflow-hidden px-4 py-5 md:py-4">
                 <!-- Glossy Mint Floating Bubbles Inside Animation Zone -->
                 <span
                   class="ascend-bubble-a pointer-events-none absolute top-3 right-5 w-14 h-14 rounded-full border border-[#A7F3D0]/30"
@@ -235,9 +235,14 @@ onBeforeUnmount(() => {
                   </div>
                 </div>
 
-                <!-- Shadow-only separation between left text zone and right primary-mint animation zone -->
+                <!-- Shadow-only separation: bottom fade on mobile (< md), left horizontal fade on desktop (md+) -->
                 <div
-                  class="pointer-events-none block absolute inset-y-0 left-0 w-16 z-10"
+                  class="pointer-events-none md:hidden absolute inset-x-0 bottom-0 h-14 z-10"
+                  style="background: linear-gradient(180deg, transparent 0%, rgba(14, 20, 28, 0.78) 65%, #0E141C 100%);"
+                  aria-hidden="true"
+                />
+                <div
+                  class="pointer-events-none hidden md:block absolute inset-y-0 left-0 w-16 z-10"
                   style="background: linear-gradient(90deg, #0E141C 0%, rgba(14, 20, 28, 0.72) 28%, rgba(6, 22, 19, 0.18) 65%, transparent 100%);"
                   aria-hidden="true"
                 />
@@ -320,8 +325,8 @@ onBeforeUnmount(() => {
             type="button"
             :class="
               card.layout === 'horizontal'
-                ? 'grid grid-cols-12 min-h-[244px]'
-                : 'flex flex-col justify-between min-h-[346px]'
+                ? 'flex flex-col md:grid md:grid-cols-12 min-h-0 md:min-h-[244px]'
+                : 'flex flex-col justify-between min-h-0 md:min-h-[346px]'
             "
             class="feat-bento-soon text-left group cursor-pointer h-full w-full"
             @click="openComingSoon(card)"
@@ -432,9 +437,9 @@ onBeforeUnmount(() => {
               </div>
             </template>
 
-            <!-- HORIZONTAL COMING SOON CARDS (06 Compare Areas & 07 Rent Check): Copy Left, Grey Visual Right Separated by Shadow -->
+            <!-- HORIZONTAL COMING SOON CARDS (06 Compare Areas & 07 Rent Check): Mobile = Visual Top / Text Bottom; Desktop md+ = Copy Left / Visual Right -->
             <template v-else>
-              <div class="relative z-20 col-span-6 p-7 flex flex-col justify-between bg-[#10141B]/92">
+              <div class="order-2 md:order-1 relative z-20 md:col-span-6 px-6 pb-6 pt-3 md:p-7 flex flex-col justify-between bg-[#10141B]/95 md:bg-[#10141B]/92">
                 <div>
                   <div class="flex items-center justify-between gap-2">
                     <span class="inline-flex items-center gap-1.5 font-mono text-[9.5px] uppercase tracking-[0.12em] text-[#64748B] whitespace-nowrap">
@@ -446,7 +451,7 @@ onBeforeUnmount(() => {
                     </span>
                   </div>
 
-                  <h3 class="mt-4 font-editorial font-semibold text-[#94A3B8] group-hover:text-[#CBD5E1] text-[22px] sm:text-[23px] leading-snug inline-flex items-center gap-2.5 transition-colors">
+                  <h3 class="mt-3 md:mt-4 font-editorial font-semibold text-[#94A3B8] group-hover:text-[#CBD5E1] text-[22px] md:text-[23px] leading-snug inline-flex items-center gap-2.5 transition-colors">
                     <span>{{ card.title }}</span>
                     <span
                       class="inline-flex items-center justify-center w-5 h-5 rounded-full bg-[#334155]/45 border border-[#64748B]/55 text-[#94A3B8] shrink-0"
@@ -456,14 +461,14 @@ onBeforeUnmount(() => {
                     </span>
                   </h3>
 
-                  <p class="mt-2.5 font-sans text-[13.5px] sm:text-[14px] leading-[1.64] text-[#7D8A9C]">
+                  <p class="mt-2 md:mt-2.5 font-sans text-[13.5px] md:text-[14px] leading-[1.64] text-[#7D8A9C]">
                     {{ card.description }}
                   </p>
                 </div>
               </div>
 
               <!-- Grey Tinted Animated Visual Separated Purely by Soft Cast Shadow -->
-              <div class="feat-visual-grey relative col-span-6 min-h-full flex items-center justify-center overflow-hidden px-5 py-5">
+              <div class="order-1 md:order-2 feat-visual-grey relative md:col-span-6 min-h-[184px] md:min-h-full flex items-center justify-center overflow-hidden px-5 py-5">
                 <!-- Subtle grey floating bubbles in animation zone -->
                 <span
                   class="ascend-bubble-a pointer-events-none absolute top-3 right-5 w-12 h-12 rounded-full border border-[#CBD5E1]/20"
@@ -521,9 +526,14 @@ onBeforeUnmount(() => {
                   </div>
                 </div>
 
-                <!-- Shadow-only horizontal fade separating text cleanly from grey visual zone -->
+                <!-- Shadow-only separation: bottom fade on mobile (< md), left horizontal fade on desktop (md+) -->
                 <div
-                  class="pointer-events-none block absolute inset-y-0 left-0 w-16 z-10"
+                  class="pointer-events-none md:hidden absolute inset-x-0 bottom-0 h-14 z-10"
+                  style="background: linear-gradient(180deg, transparent 0%, rgba(16, 20, 27, 0.82) 66%, #10141B 100%);"
+                  aria-hidden="true"
+                />
+                <div
+                  class="pointer-events-none hidden md:block absolute inset-y-0 left-0 w-16 z-10"
                   style="background: linear-gradient(90deg, #10141B 0%, rgba(16, 20, 27, 0.72) 28%, rgba(16, 20, 27, 0.2) 65%, transparent 100%);"
                   aria-hidden="true"
                 />

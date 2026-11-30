@@ -38,9 +38,9 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <!-- Borderless Seamless 8-Station Enlarged 3D-Hex Interactive Strip + Scroll Cue Underneath -->
+  <!-- Borderless Seamless 8-Station Enlarged 3D-Hex Interactive Strip (Desktop md+) + Scroll Cue Underneath -->
   <section
-    class="relative w-full overflow-hidden select-none pt-3 pb-9"
+    class="relative w-full overflow-hidden select-none pt-1 md:pt-3 pb-7 md:pb-9"
     style="background: linear-gradient(180deg, #070C10 0%, #060A0E 58%, #020406 100%);"
     aria-label="Interactive Nusantara small business models on hexagonal areas"
   >
@@ -50,14 +50,14 @@ onBeforeUnmount(() => {
       aria-hidden="true"
     />
 
-    <!-- Enlarged Clickable 8-Station 3D-Hex Business Grid (Click any to swap into Left/Right Hero stage!) -->
-    <div class="relative z-10 mx-auto max-w-frame px-6">
-      <div class="grid grid-cols-8 gap-2 items-end">
+    <!-- Enlarged Clickable 8-Station 3D-Hex Business Grid (Desktop md+ only; mobile uses Hero's interactive 2-box scrollable picker!) -->
+    <div class="relative z-10 mx-auto max-w-frame px-4 md:px-6">
+      <div class="hidden md:grid md:grid-cols-8 gap-2 items-end">
         <button
           v-for="(st, idx) in BUSINESS_STATIONS"
           :key="st.id"
           type="button"
-          class="group relative flex flex-col items-center justify-end gap-1 py-2 px-1 rounded-2xl transition-all duration-200 ease-signal cursor-pointer focus:outline-none"
+          class="group relative shrink-0 w-[122px] sm:w-[136px] md:w-auto snap-start flex flex-col items-center justify-end gap-1 py-2.5 md:py-2 px-1.5 md:px-1 rounded-2xl transition-all duration-200 ease-signal cursor-pointer focus:outline-none"
           :class="[
             activeWingBadge(st.id)
               ? 'bg-[#0D1E22]/65 ring-1 ring-[#00E5A8]/35 hover:bg-[#0B171C]/50'
@@ -117,7 +117,7 @@ onBeforeUnmount(() => {
       </div>
 
       <!-- SCROLL CUE DIRECTLY BELOW THE 8-STATION STRIP -->
-      <div class="mt-6 flex justify-center">
+      <div class="mt-2 md:mt-6 flex justify-center">
         <a
           href="#story-showcase"
           class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full border border-[#1B3538]/80 bg-[#081317]/75 hover:border-[#00E5A8]/65 font-mono text-[9.5px] uppercase tracking-[0.2em] text-[#8FA8AC] hover:text-[#00E5A8] transition-all duration-fast"

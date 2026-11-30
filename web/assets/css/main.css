@@ -404,40 +404,40 @@
   filter: drop-shadow(0 0 22px rgba(16, 185, 129, 0.5)) drop-shadow(0 0 10px rgba(20, 184, 166, 0.35));
 }
 
-/* Clean 2D ASCEND wordmark face (crisp white -> soft mint hover sheen) */
+/* Clean 2D ASCEND wordmark face (crisp luminous white across all browsers incl. Android Samsung Internet + animated mint hover sheen) */
+@keyframes ascend-2d-mint-sheen {
+  0%, 100% {
+    color: #ECFDF5;
+    text-shadow:
+      0 0 22px rgba(0, 229, 168, 0.54),
+      0 0 10px rgba(20, 184, 166, 0.4),
+      0 8px 24px rgba(0, 0, 0, 0.62);
+  }
+  50% {
+    color: #A7F3D0;
+    text-shadow:
+      0 0 32px rgba(0, 229, 168, 0.78),
+      0 0 14px rgba(52, 211, 153, 0.56),
+      0 8px 24px rgba(0, 0, 0, 0.65);
+  }
+}
+
 .ascend-2d-glyph {
   position: relative;
   display: inline-block;
-  background-image: linear-gradient(
-    180deg,
-    #FFFFFF 18%,
-    #F1F5F9 72%,
-    #DCFCE7 100%
-  );
-  background-size: 220% 220%;
-  background-position: var(--grad-pos, 15%) 40%;
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  filter: drop-shadow(0 8px 24px rgba(0, 0, 0, 0.55));
+  color: #F4FAF8;
+  text-shadow:
+    0 8px 24px rgba(0, 0, 0, 0.58),
+    0 0 22px rgba(16, 185, 129, 0.18);
   transition:
     transform 300ms var(--ease-grand),
-    filter 300ms var(--ease-signal),
-    background-position 420ms var(--ease-signal);
+    color 300ms var(--ease-signal),
+    text-shadow 300ms var(--ease-signal);
 }
 
 .ascend-2d-hovered .ascend-2d-glyph {
-  background-image: linear-gradient(
-    115deg,
-    #FFFFFF 0%,
-    #CCFBF1 28%,
-    #34D399 52%,
-    #14B8A6 76%,
-    #FFFFFF 100%
-  );
-  background-size: 260% 260%;
-  animation: ascend-mint-flow 2.8s linear infinite;
-  filter: drop-shadow(0 0 22px rgba(0, 229, 168, 0.44)) drop-shadow(0 8px 24px rgba(0, 0, 0, 0.6));
+  color: #CCFBF1;
+  animation: ascend-2d-mint-sheen 2.4s ease-in-out infinite;
 }
 
 /* =====================================================================
@@ -1845,6 +1845,22 @@
   padding-top: 10vh;
 }
 
+@media (max-width: 767px) {
+  .gta-overlap-rise {
+    margin-top: -38svh;
+    padding-top: 8svh;
+  }
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
 /* =====================================================================
    SOLUTION SECTION: SMOKED GLASSMORPHISM CARD & LIVE HEX SCANNER MOTION
    ===================================================================== */
@@ -2375,42 +2391,42 @@
    ===================================================================== */
 @keyframes hiw-spark-drift-a {
   0% {
-    transform: translate3d(0, 0, 0) scale(0.4);
+    transform: translate3d(-50%, -50%, 0) scale(0.4);
     opacity: 0;
   }
   25% {
     opacity: 0.95;
   }
   100% {
-    transform: translate3d(-16px, -22px, 0) scale(0.15);
+    transform: translate3d(calc(-50% - 16px), calc(-50% - 22px), 0) scale(0.15);
     opacity: 0;
   }
 }
 
 @keyframes hiw-spark-drift-b {
   0% {
-    transform: translate3d(0, 0, 0) scale(0.45);
+    transform: translate3d(-50%, -50%, 0) scale(0.45);
     opacity: 0;
   }
   25% {
     opacity: 0.9;
   }
   100% {
-    transform: translate3d(18px, -18px, 0) scale(0.15);
+    transform: translate3d(calc(-50% + 18px), calc(-50% - 18px), 0) scale(0.15);
     opacity: 0;
   }
 }
 
 @keyframes hiw-spark-drift-c {
   0% {
-    transform: translate3d(0, 0, 0) scale(0.35);
+    transform: translate3d(-50%, -50%, 0) scale(0.35);
     opacity: 0;
   }
   30% {
     opacity: 0.85;
   }
   100% {
-    transform: translate3d(10px, 16px, 0) scale(0.1);
+    transform: translate3d(calc(-50% + 10px), calc(-50% + 16px), 0) scale(0.1);
     opacity: 0;
   }
 }
@@ -2428,25 +2444,31 @@
 
 @keyframes hiw-comet-breathe {
   0%, 100% {
-    transform: translate(-50%, -50%) scale(0.92);
+    transform: scale(0.92);
     opacity: 0.9;
   }
   50% {
-    transform: translate(-50%, -50%) scale(1.18);
+    transform: scale(1.16);
     opacity: 1;
   }
 }
 
 .hiw-spark-a {
-  animation: hiw-spark-drift-a 1.85s ease-out infinite;
+  opacity: 0;
+  transform: translate3d(-50%, -50%, 0);
+  animation: hiw-spark-drift-a 1.85s ease-out infinite both;
 }
 
 .hiw-spark-b {
-  animation: hiw-spark-drift-b 2.15s ease-out 0.45s infinite;
+  opacity: 0;
+  transform: translate3d(-50%, -50%, 0);
+  animation: hiw-spark-drift-b 2.15s ease-out 0.45s infinite both;
 }
 
 .hiw-spark-c {
-  animation: hiw-spark-drift-c 2.4s ease-out 0.95s infinite;
+  opacity: 0;
+  transform: translate3d(-50%, -50%, 0);
+  animation: hiw-spark-drift-c 2.4s ease-out 0.95s infinite both;
 }
 
 .hiw-node-ring {
@@ -2973,7 +2995,11 @@
   .treasure-comet-loop,
   .treasure-waypoint-ring,
   .treasure-x-shockwave,
-  .treasure-x-sparks {
+  .treasure-x-sparks,
+  .hiw-spark-a,
+  .hiw-spark-b,
+  .hiw-spark-c,
+  .hiw-node-ring {
     opacity: 0 !important;
   }
   .reveal-el {
@@ -2992,26 +3018,37 @@
 
 /* =====================================================================
    USER SETTINGS: CALM ANIMATIONS MODE (Homepage & Map — Desktop & Mobile)
-   Softens ambient motion, floating glow pulses, and continuous loops
-   without impairing functional UI interactions or loading spinners.
+   Softens ambient motion and floating glow pulses for extra focus
+   without removing Hero visual assets or breaking spine alignment.
    ===================================================================== */
 html.ascend-calm-motion {
   scroll-behavior: auto !important;
 }
 
+/* Keep Hero headline & 5-scene backdrop alive at a noticeably calmer, gentler tempo */
+html.ascend-calm-motion .scene-indo-scan-beam {
+  animation-duration: 13s !important;
+  opacity: 0.45;
+}
+
+html.ascend-calm-motion .hero-beacon-ping,
+html.ascend-calm-motion .hero-beacon-ping-delayed {
+  animation-duration: 5.8s !important;
+  opacity: 0.45;
+}
+
+html.ascend-calm-motion .hero-aurora-breathe {
+  animation-duration: 22s !important;
+}
+
+html.ascend-calm-motion .treasure-dash-march {
+  animation-duration: 12.5s !important;
+}
+
 html.ascend-calm-motion .open-sign-glow,
 html.ascend-calm-motion .animate-ping,
 html.ascend-calm-motion .animate-pulse,
-html.ascend-calm-motion .animate-dash-flow,
-html.ascend-calm-motion .animate-dash-flow-slow,
-html.ascend-calm-motion .hero-aurora-breathe,
-html.ascend-calm-motion .scene-indo-scan-beam,
-html.ascend-calm-motion .hero-beacon-ping,
-html.ascend-calm-motion .hero-beacon-ping-delayed,
 html.ascend-calm-motion .hero-astrolabe-cw,
-html.ascend-calm-motion .treasure-dash-march,
-html.ascend-calm-motion .treasure-x-shockwave,
-html.ascend-calm-motion .treasure-x-sparks,
 html.ascend-calm-motion .ascend-bubble-a,
 html.ascend-calm-motion .ascend-bubble-b,
 html.ascend-calm-motion .stage-progress-bar,
@@ -3053,11 +3090,12 @@ html.ascend-calm-motion .diorama-pulse {
   animation: none !important;
 }
 
-html.ascend-calm-motion .scene-indo-scan-beam,
 html.ascend-calm-motion .sol-scan-beam,
-html.ascend-calm-motion .hero-beacon-ping,
-html.ascend-calm-motion .hero-beacon-ping-delayed,
-html.ascend-calm-motion .team-hex-ripple {
+html.ascend-calm-motion .team-hex-ripple,
+html.ascend-calm-motion .hiw-spark-a,
+html.ascend-calm-motion .hiw-spark-b,
+html.ascend-calm-motion .hiw-spark-c,
+html.ascend-calm-motion .hiw-node-ring {
   opacity: 0 !important;
 }
 

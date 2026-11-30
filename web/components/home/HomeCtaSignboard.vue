@@ -11,7 +11,10 @@ import {
   Store,
   TrainFront,
 } from 'lucide-vue-next'
+import { useDesktopFit } from '~/composables/useDesktopFit'
+
 const settings = useAscendSettings()
+const { fitReady, isMobile } = useDesktopFit()
 const HOME_COPY = computed(() => settings.homeCopy.value)
 const isCalm = computed(() => settings.calmMotion.value)
 
@@ -71,6 +74,8 @@ const gateWrapRef = ref<HTMLElement | null>(null)
 const revealWrapRef = ref<HTMLElement | null>(null)
 const routePathRef = ref<SVGPathElement | null>(null)
 const routePathLength = ref<number>(1850)
+const mobileRoutePathRef = ref<SVGPathElement | null>(null)
+const mobileRoutePathLength = ref<number>(1120)
 
 const routeProgress = ref<number>(0)
 const gateProgress = ref<number>(0)
@@ -197,7 +202,43 @@ const routePlaques = [
 const mainRoutePathD =
   'M 720 0 L 720 76 C 720 132, 340 120, 240 196 C 175 246, 360 282, 452 312 C 546 342, 594 388, 684 416 C 788 448, 848 486, 942 518 C 1052 556, 1188 584, 1146 632 C 1106 678, 962 710, 866 748 C 776 784, 720 806, 720 880'
 
-// Exact comet-head coordinates riding the tip of the scroll-drawn demand path
+// Portrait mobile mirror of the exact same winding route & rolling direction (viewBox 400 x 760)
+const mobileRouteStations = [
+  { id: 'campus' as const, label: 'CAMPUS', x: 80, y: 128, threshold: 0.15, hint: 'Student coffee demand & study clusters' },
+  { id: 'school' as const, label: 'SCHOOL', x: 154, y: 232, threshold: 0.29, hint: 'Morning & afternoon neighborhood footfall' },
+  { id: 'office' as const, label: 'OFFICE', x: 236, y: 332, threshold: 0.44, hint: 'Weekday commuter & lunch break flow' },
+  { id: 'station' as const, label: 'STATION', x: 310, y: 434, threshold: 0.59, hint: 'Intercity & commuter transit hubs' },
+  { id: 'terminal' as const, label: 'TERMINAL', x: 294, y: 544, threshold: 0.73, hint: 'Angkot & bus corridor interchange' },
+  { id: 'market' as const, label: 'MARKET', x: 182, y: 650, threshold: 0.86, hint: 'Everyday local commerce activity' },
+]
+
+const mobileRoutePlaques = [
+  { id: 'open-data' as const, label: 'OPEN DATA ONLY', xPct: 69, yPct: 15, threshold: 0.22 },
+  { id: 'no-listings' as const, label: 'NO LISTINGS', xPct: 76, yPct: 30, threshold: 0.48 },
+  { id: 'no-surveys' as const, label: 'NO SURVEYS', xPct: 24, yPct: 54, threshold: 0.66 },
+]
+
+const mobileRoutePathD =
+  'M 200 0 L 200 54 C 200 94, 108 86, 80 128 C 56 164, 120 198, 154 232 C 190 268, 206 298, 236 332 C 272 372, 314 396, 310 434 C 306 476, 322 508, 294 544 C 266 580, 214 612, 182 650 C 154 684, 200 704, 200 760'
+
+const mobileRouteBgContours = [
+  { id: 'mc1', d: 'M -140 146 C 20 178, 170 148, 290 168 S 450 184, 540 162', pulseColor: '#00E5A8', dur: '11s', begin: '0s' },
+  { id: 'mc2', d: 'M -140 264 C 30 296, 180 266, 300 286 S 460 302, 540 282', pulseColor: '#14B8A6', dur: '14s', begin: '2.2s' },
+  { id: 'mc3', d: 'M -140 388 C 25 420, 175 390, 295 410 S 455 426, 540 404', pulseColor: '#34D399', dur: '12.5s', begin: '4.8s' },
+  { id: 'mc4', d: 'M -140 518 C 30 550, 180 520, 300 540 S 460 556, 540 534', pulseColor: '#F59E0B', dur: '15s', begin: '1.4s' },
+  { id: 'mc5', d: 'M -140 644 C 25 676, 175 646, 295 666 S 455 682, 540 660', pulseColor: '#00E5A8', dur: '13s', begin: '3.5s' },
+]
+
+const mobileRouteBgHexes = [
+  { cx: 46, cy: 76, r: 16, color: '#10B981', delay: '0s', dur: '5.8s' },
+  { cx: 344, cy: 186, r: 18, color: '#14B8A6', delay: '1.3s', dur: '6.4s' },
+  { cx: 52, cy: 332, r: 17, color: '#00E5A8', delay: '0.8s', dur: '6.1s' },
+  { cx: 356, cy: 352, r: 14, color: '#F59E0B', delay: '2.5s', dur: '7.2s' },
+  { cx: 64, cy: 618, r: 19, color: '#10B981', delay: '1.9s', dur: '6.8s' },
+  { cx: 342, cy: 678, r: 16, color: '#34D399', delay: '2.9s', dur: '6.2s' },
+]
+
+// Exact comet-head coordinates riding the tip of the scroll-drawn demand path (Desktop)
 const cometPos = computed(() => {
   const pathEl = routePathRef.value
   const len = routePathLength.value
@@ -212,6 +253,23 @@ const cometPos = computed(() => {
     return { x: pt.x, y: pt.y, visible: p > 0.015 && p < 0.995, opacity: tailFade }
   } catch {
     return { x: 720, y: 0, visible: false, opacity: 0 }
+  }
+})
+
+// Exact comet-head coordinates riding the tip of the scroll-drawn demand path (Mobile)
+const mobileCometPos = computed(() => {
+  const pathEl = mobileRoutePathRef.value
+  const len = mobileRoutePathLength.value
+  if (!pathEl || len <= 0) {
+    return { x: 200, y: 0, visible: false, opacity: 0 }
+  }
+  const p = Math.max(0, Math.min(1, routeProgress.value))
+  try {
+    const pt = pathEl.getPointAtLength(p * len)
+    const tailFade = p > 0.9 ? Math.max(0, 1 - (p - 0.9) / 0.095) : 1
+    return { x: pt.x, y: pt.y, visible: p > 0.015 && p < 0.995, opacity: tailFade }
+  } catch {
+    return { x: 200, y: 0, visible: false, opacity: 0 }
   }
 })
 
@@ -655,6 +713,9 @@ onMounted(() => {
   if (routePathRef.value) {
     routePathLength.value = routePathRef.value.getTotalLength() || 1850
   }
+  if (mobileRoutePathRef.value) {
+    mobileRoutePathLength.value = mobileRoutePathRef.value.getTotalLength() || 1120
+  }
   measureScrollTargets()
   routeProgress.value = targetRoute
   gateProgress.value = targetGate
@@ -679,13 +740,13 @@ onBeforeUnmount(() => {
     <!-- ==================== ACT 1: SCROLL-DRAWN DESCENDING DEMAND ROUTE (FADES IN AFTER TEAM, FADES OUT AT TAIL) ==================== -->
     <div
       ref="routeWrapRef"
-      class="relative w-full max-w-[1440px] mx-auto pt-16 pb-0 px-8 transition-opacity duration-300"
+      class="relative w-full max-w-[1440px] mx-auto pt-10 md:pt-16 pb-0 px-4 md:px-8 transition-opacity duration-300"
       :style="{ opacity: routeEntryFade }"
     >
       <!-- Subtle top-left context pill matching reference artwork -->
-      <div class="relative z-20 flex items-center justify-between gap-4 mb-0">
+      <div class="relative z-20 flex flex-wrap items-center justify-between gap-2 md:gap-4 mb-4 md:mb-0">
         <div
-          class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#0E141D]/90 border border-white/10 font-mono text-[10px] uppercase tracking-[0.16em] text-ink-secondary shadow-lg transition-all duration-500"
+          class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#0E141D]/90 border border-white/10 font-mono text-[9.5px] md:text-[10px] uppercase tracking-[0.14em] md:tracking-[0.16em] text-ink-secondary shadow-lg transition-all duration-500"
           :style="{
             opacity: Math.min(1, 0.25 + routeProgress * 3.2),
             transform: `translate3d(0, ${(1 - Math.min(1, routeProgress * 3)) * 10}px, 0)`,
@@ -695,13 +756,13 @@ onBeforeUnmount(() => {
           <span>{{ HOME_COPY.footer.captionChip }}</span>
         </div>
 
-        <span class="inline-flex font-mono text-[10px] uppercase tracking-[0.16em] text-ink-muted/80">
+        <span class="hidden sm:inline-flex font-mono text-[10px] uppercase tracking-[0.16em] text-ink-muted/80">
           SCROLL TO TRACE DEMAND
         </span>
       </div>
 
       <!-- DESKTOP INTERACTIVE SCROLL-DRAWN ROUTE CANVAS (1440 x 880) -->
-      <div class="block relative w-full aspect-[1440/880] max-h-[860px] mx-auto">
+      <div class="hidden md:block relative w-full aspect-[1440/880] max-h-[860px] mx-auto">
         <!-- UNIQUE ANIMATED GEOSPATIAL OBSERVATORY BACKDROP (GPU AURORA VEILS WITH SEAMLESS EDGE FEATHER) -->
         <div
           class="pointer-events-none absolute -inset-x-12 -inset-y-8 overflow-hidden z-0"
@@ -1097,46 +1158,298 @@ onBeforeUnmount(() => {
         </div>
       </div>
 
-      <div class="hidden" aria-hidden="true">
-        <div class="absolute left-4 top-0 bottom-0 w-[2px] bg-[#1F2937] rounded-full overflow-hidden" aria-hidden="true">
-          <div
-            class="w-full bg-gradient-to-b from-[#00E5A8] via-mint to-transparent transition-all duration-200"
-            :style="{ height: `${Math.round(routeProgress * 100)}%` }"
-          />
-        </div>
-
-        <div class="flex flex-wrap gap-2 pb-2">
-          <div
-            v-for="plaque in routePlaques"
-            :key="plaque.id"
-            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#121923] border border-mint/30 font-display font-bold text-[10.5px] tracking-[0.05em] text-ink-primary"
-          >
-            <component :is="plateIconMap[plaque.id]" class="w-3 h-3 text-mint shrink-0" />
-            <span>{{ plaque.label }}</span>
-          </div>
-        </div>
-
+      <!-- MOBILE INTERACTIVE SCROLL-DRAWN WINDING DEMAND ROUTE (Mirrors Desktop Observatory, Direction & Rolling Feel!) -->
+      <div class="md:hidden relative w-full aspect-[400/760] max-w-[440px] mx-auto mt-2">
+        <!-- Matching GPU Aurora Veil Backdrop -->
         <div
-          v-for="station in routeStations"
-          :key="station.id"
-          class="relative flex items-center gap-3 rounded-xl bg-[#101620]/90 border px-3.5 py-2.5 transition-all duration-300"
-          :class="routeProgress >= station.threshold ? 'border-mint/45' : 'border-white/10 opacity-65'"
+          class="pointer-events-none absolute -inset-x-4 -inset-y-6 overflow-hidden z-0"
+          style="mask-image: radial-gradient(ellipse 92% 86% at 50% 50%, black 44%, transparent 100%); -webkit-mask-image: radial-gradient(ellipse 92% 86% at 50% 50%, black 44%, transparent 100%);"
+          aria-hidden="true"
         >
-          <span
-            class="absolute -left-[31px] w-3 h-3 rounded-full border-2 transition-colors"
-            :class="routeProgress >= station.threshold ? 'bg-mint border-[#090D12] shadow-[0_0_10px_#10B981]' : 'bg-[#090D12] border-[#334155]'"
-            aria-hidden="true"
+          <div
+            class="route-bg-aurora-a absolute -top-6 left-[4%] w-[64%] h-[42%] rounded-full blur-[68px]"
+            style="background: radial-gradient(ellipse at center, rgba(16, 185, 129, 0.2), rgba(20, 184, 166, 0.08) 54%, transparent 78%);"
           />
-          <span class="w-8 h-8 rounded-lg bg-[#0E1C1A] border border-mint/45 flex items-center justify-center text-mint shrink-0">
-            <component :is="routeIconMap[station.id]" class="w-4 h-4" />
+          <div
+            class="route-bg-aurora-b absolute top-[34%] right-[2%] w-[62%] h-[40%] rounded-full blur-[72px]"
+            style="background: radial-gradient(ellipse at center, rgba(20, 184, 166, 0.19), rgba(245, 158, 11, 0.07) 52%, transparent 78%);"
+          />
+          <div
+            class="route-bg-aurora-c absolute bottom-0 left-[20%] w-[60%] h-[36%] rounded-full blur-[66px]"
+            style="background: radial-gradient(ellipse at center, rgba(0, 229, 168, 0.15), rgba(16, 185, 129, 0.05) 56%, transparent 80%);"
+          />
+        </div>
+
+        <svg
+          viewBox="0 0 400 760"
+          class="relative z-10 w-full h-full overflow-visible select-none"
+          fill="none"
+          aria-hidden="true"
+        >
+          <defs>
+            <filter id="m-ascend-route-glow" x="-40%" y="-20%" width="180%" height="140%">
+              <feGaussianBlur stdDeviation="4" result="blur" />
+              <feMerge>
+                <feMergeNode in="blur" />
+                <feMergeNode in="SourceGraphic" />
+              </feMerge>
+            </filter>
+            <filter id="m-ascend-comet-glow" x="-120%" y="-120%" width="340%" height="340%">
+              <feGaussianBlur stdDeviation="5.5" result="blur1" />
+              <feGaussianBlur stdDeviation="2.2" result="blur2" />
+              <feMerge>
+                <feMergeNode in="blur1" />
+                <feMergeNode in="blur2" />
+                <feMergeNode in="SourceGraphic" />
+              </feMerge>
+            </filter>
+            <linearGradient id="m-ascend-route-stroke" gradientUnits="userSpaceOnUse" x1="200" y1="0" x2="200" y2="760">
+              <stop offset="0%" stop-color="#00E5A8" stop-opacity="0" />
+              <stop offset="6%" stop-color="#00E5A8" stop-opacity="1" />
+              <stop offset="52%" stop-color="#10B981" stop-opacity="1" />
+              <stop offset="85%" stop-color="#34D399" stop-opacity="1" />
+              <stop offset="94%" stop-color="#10B981" stop-opacity="0.35" />
+              <stop offset="100%" stop-color="#10B981" stop-opacity="0" />
+            </linearGradient>
+            <linearGradient id="m-ascend-guide-fade" gradientUnits="userSpaceOnUse" x1="200" y1="0" x2="200" y2="760">
+              <stop offset="0%" stop-color="#243142" stop-opacity="0" />
+              <stop offset="7%" stop-color="#243142" stop-opacity="0.9" />
+              <stop offset="86%" stop-color="#243142" stop-opacity="0.85" />
+              <stop offset="100%" stop-color="#243142" stop-opacity="0" />
+            </linearGradient>
+            <pattern id="m-route-bg-hex-lattice" width="46" height="39.8" patternUnits="userSpaceOnUse">
+              <path
+                d="M 23 1 L 44.5 11.5 L 44.5 28.3 L 23 38.8 L 1.5 28.3 L 1.5 11.5 Z"
+                fill="none"
+                stroke="#14B8A6"
+                stroke-opacity="0.11"
+                stroke-width="0.85"
+              />
+            </pattern>
+            <radialGradient id="m-route-hex-mask-grad" cx="50%" cy="50%" r="54%">
+              <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.9" />
+              <stop offset="65%" stop-color="#FFFFFF" stop-opacity="0.4" />
+              <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0" />
+            </radialGradient>
+            <mask id="m-route-hex-fade-mask">
+              <rect width="400" height="760" fill="url(#m-route-hex-mask-grad)" />
+            </mask>
+          </defs>
+
+          <!-- Masked Hexagonal Geospatial Lattice -->
+          <rect
+            x="0"
+            y="0"
+            width="400"
+            height="760"
+            fill="url(#m-route-bg-hex-lattice)"
+            mask="url(#m-route-hex-fade-mask)"
+            opacity="0.7"
+          />
+
+          <!-- Subtle Orbital Compass Rings -->
+          <g opacity="0.48">
+            <line x1="200" y1="36" x2="200" y2="724" stroke="#14B8A6" stroke-opacity="0.08" stroke-width="1" stroke-dasharray="3 9" />
+            <circle cx="200" cy="380" r="158" stroke="#10B981" stroke-opacity="0.13" stroke-width="1" stroke-dasharray="6 14" />
+            <circle cx="200" cy="380" r="104" stroke="#14B8A6" stroke-opacity="0.15" stroke-width="0.9" stroke-dasharray="2 10" />
+          </g>
+
+          <!-- Ambient Breathing Background Hexagons -->
+          <g>
+            <g
+              v-for="(hx, hIdx) in mobileRouteBgHexes"
+              :key="`mrbg-hex-${hIdx}`"
+              class="route-bg-hex-pulse"
+              :style="{ animationDelay: hx.delay, animationDuration: hx.dur }"
+            >
+              <polygon
+                :points="routeBgHexPts(hx.cx, hx.cy, hx.r)"
+                :fill="hx.color"
+                fill-opacity="0.08"
+                :stroke="hx.color"
+                stroke-opacity="0.32"
+                stroke-width="1"
+              />
+              <circle :cx="hx.cx" :cy="hx.cy" r="1.5" :fill="hx.color" fill-opacity="0.6" />
+            </g>
+          </g>
+
+          <!-- Sweeping Topographic Contours + Glints -->
+          <g>
+            <g stroke="#14B8A6" stroke-opacity="0.22" stroke-width="1">
+              <path v-for="ct in mobileRouteBgContours" :key="ct.id" :d="ct.d" />
+            </g>
+            <g stroke="#34D399" stroke-opacity="0.48" stroke-width="1.2" stroke-linecap="round">
+              <path
+                v-for="(ct, cIdx) in mobileRouteBgContours"
+                :key="`${ct.id}-flow`"
+                :d="ct.d"
+                stroke-dasharray="20 180"
+                :class="cIdx % 2 === 0 ? 'route-contour-flow-a' : 'route-contour-flow-b'"
+              />
+            </g>
+          </g>
+
+          <!-- Top-Center Emergence Ring Anchor -->
+          <circle
+            cx="200"
+            cy="24"
+            r="5"
+            fill="#090D12"
+            stroke="#10B981"
+            stroke-width="1.5"
+            :opacity="Math.min(1, routeProgress * 4.5)"
+          />
+          <circle
+            cx="200"
+            cy="24"
+            r="2"
+            fill="#00E5A8"
+            :opacity="Math.min(1, routeProgress * 4.5)"
+          />
+
+          <!-- Dormant Dashed Guide Track -->
+          <path
+            :d="mobileRoutePathD"
+            stroke="url(#m-ascend-guide-fade)"
+            stroke-width="1.6"
+            stroke-dasharray="5 8"
+            stroke-linecap="round"
+          />
+
+          <!-- Active Scroll-Drawn Luminous Emerald Winding Route -->
+          <path
+            ref="mobileRoutePathRef"
+            :d="mobileRoutePathD"
+            stroke="url(#m-ascend-route-stroke)"
+            stroke-width="2.5"
+            stroke-linecap="round"
+            filter="url(#m-ascend-route-glow)"
+            :stroke-dasharray="mobileRoutePathLength"
+            :stroke-dashoffset="Math.max(0, mobileRoutePathLength * (1 - routeProgress))"
+          />
+
+          <!-- Secondary Flowing Micro-Dashes Overlay Along Lit Section -->
+          <path
+            :d="mobileRoutePathD"
+            stroke="url(#m-ascend-route-stroke)"
+            stroke-width="1.15"
+            stroke-dasharray="3 16"
+            stroke-linecap="round"
+            class="animate-dash-flow"
+            :opacity="routeProgress > 0.06 ? 0.5 : 0"
+          />
+
+          <!-- Leading Luminous Comet Orb Riding the Winding Tip -->
+          <g
+            v-if="mobileCometPos.visible"
+            filter="url(#m-ascend-comet-glow)"
+            :opacity="mobileCometPos.opacity"
+          >
+            <circle :cx="mobileCometPos.x" :cy="mobileCometPos.y" r="10" fill="#10B981" fill-opacity="0.26" />
+            <circle :cx="mobileCometPos.x" :cy="mobileCometPos.y" r="4.5" fill="#00E5A8" stroke="#FFFFFF" stroke-width="1.3" />
+          </g>
+
+          <!-- Streaming Ambient Sparkles Along Lit Route -->
+          <g v-if="routeProgress > 0.35 && !isCalm" filter="url(#m-ascend-route-glow)">
+            <circle r="2.2" fill="#34D399" opacity="0.76">
+              <animateMotion dur="7.5s" repeatCount="indefinite" :path="mobileRoutePathD" />
+            </circle>
+            <circle r="1.8" fill="#00E5A8" opacity="0.64">
+              <animateMotion dur="7.5s" begin="3.75s" repeatCount="indefinite" :path="mobileRoutePathD" />
+            </circle>
+          </g>
+        </svg>
+
+        <!-- 6 Interactive Glowing Hexagonal Demand Stations Positioned Along the Winding Mobile Curve -->
+        <button
+          v-for="station in mobileRouteStations"
+          :key="`m-st-${station.id}`"
+          type="button"
+          class="absolute -translate-x-1/2 -translate-y-1/2 group flex flex-col items-center cursor-pointer z-20 focus:outline-none"
+          :style="{
+            left: `${(station.x / 400) * 100}%`,
+            top: `${(station.y / 760) * 100}%`,
+          }"
+          @click="hoveredNode = hoveredNode === station.id ? null : station.id"
+        >
+          <div
+            class="relative w-12 h-12 flex items-center justify-center transition-all duration-500 ease-signal"
+            :class="routeProgress >= station.threshold ? 'scale-100 opacity-100' : 'scale-90 opacity-45'"
+          >
+            <span
+              class="pointer-events-none absolute -inset-2.5 rounded-full transition-opacity duration-500"
+              :class="routeProgress >= station.threshold ? 'opacity-100' : 'opacity-0'"
+              style="background: radial-gradient(circle, rgba(16, 185, 129, 0.34), rgba(20, 184, 166, 0.12) 45%, transparent 72%);"
+            />
+            <span
+              v-if="routeProgress >= station.threshold"
+              class="pointer-events-none absolute -inset-0.5 rounded-full border border-mint/40 animate-ping"
+              style="animation-duration: 3.4s;"
+            />
+            <svg width="46" height="46" viewBox="0 0 56 56" fill="none" aria-hidden="true">
+              <polygon
+                points="28,3 50,15.5 50,40.5 28,53 6,40.5 6,15.5"
+                :fill="routeProgress >= station.threshold ? '#0E1C1A' : '#111620'"
+                :stroke="hoveredNode === station.id ? '#00E5A8' : routeProgress >= station.threshold ? '#10B981' : '#2D3A4C'"
+                stroke-width="1.9"
+              />
+            </svg>
+            <component
+              :is="routeIconMap[station.id]"
+              class="w-4 h-4 absolute transition-colors duration-300"
+              :class="hoveredNode === station.id ? 'text-[#00E5A8]' : routeProgress >= station.threshold ? 'text-mint' : 'text-[#64748B]'"
+              :stroke-width="1.9"
+            />
+          </div>
+
+          <span
+            class="mt-1 px-2 py-0.5 rounded bg-[#0B1018]/92 border font-mono text-[9px] font-semibold tracking-[0.11em] uppercase transition-all duration-300 whitespace-nowrap"
+            :class="
+              routeProgress >= station.threshold
+                ? 'border-mint/45 text-ink-primary shadow-[0_0_14px_rgba(16,185,129,0.2)]'
+                : 'border-white/10 text-ink-muted'
+            "
+          >
+            {{ station.label }}
           </span>
-          <div class="min-w-0">
-            <p class="font-mono text-[10.5px] font-bold tracking-[0.12em] text-ink-primary uppercase">
-              {{ station.label }}
-            </p>
-            <p class="font-sans text-[11.5px] text-ink-secondary leading-snug">
-              {{ station.hint }}
-            </p>
+
+          <!-- Tap-to-Reveal Micro-Hint Card -->
+          <span
+            v-if="hoveredNode === station.id"
+            class="mt-1 max-w-[165px] px-2.5 py-1 rounded-lg bg-[#101722]/96 border border-mint/40 font-sans text-[10.5px] leading-snug text-ink-secondary shadow-xl text-center"
+          >
+            {{ station.hint }}
+          </span>
+        </button>
+
+        <!-- 3 Floating Chamfered Signal Plaques Unlocking Along the Winding Mobile Curve -->
+        <div
+          v-for="plaque in mobileRoutePlaques"
+          :key="`m-plq-${plaque.id}`"
+          class="absolute -translate-x-1/2 -translate-y-1/2 z-20 transition-all duration-500 ease-signal"
+          :style="{
+            left: `${plaque.xPct}%`,
+            top: `${plaque.yPct}%`,
+            opacity: routeProgress >= plaque.threshold ? 1 : 0.2,
+            transform: `translate(-50%, ${routeProgress >= plaque.threshold ? '-50%' : 'calc(-50% + 12px)'}) scale(${routeProgress >= plaque.threshold ? 1 : 0.94})`,
+          }"
+        >
+          <div class="chamfer-tr shadow-[0_12px_28px_rgba(0,0,0,0.62)]">
+            <div
+              class="chamfer-tr-inner px-3 py-1.5 flex items-center gap-1.5 transition-colors duration-300"
+              :class="routeProgress >= plaque.threshold ? 'border-mint/40 bg-[#121923]/95' : 'bg-[#0F141D]/90'"
+            >
+              <component
+                :is="plateIconMap[plaque.id]"
+                class="w-3 h-3 shrink-0 transition-colors duration-300"
+                :class="routeProgress >= plaque.threshold ? 'text-mint' : 'text-ink-muted'"
+                :stroke-width="2"
+              />
+              <span class="font-display font-bold text-[10px] tracking-[0.05em] text-ink-primary whitespace-nowrap">
+                {{ plaque.label }}
+              </span>
+            </div>
           </div>
         </div>
       </div>
@@ -1145,7 +1458,7 @@ onBeforeUnmount(() => {
     <!-- ==================== TRANSITION GATE: FADING END-OF-LINE + SCROLL-DOWN PROMPT BEFORE SIGNBOARD ==================== -->
     <div
       ref="gateWrapRef"
-      class="relative z-20 mx-auto w-full max-w-[760px] px-5 min-h-[240px] flex flex-col items-center justify-center select-none"
+      class="relative z-20 mx-auto w-full max-w-[760px] px-5 min-h-[150px] md:min-h-[240px] flex flex-col items-center justify-center select-none"
     >
       <div
         class="flex flex-col items-center text-center gap-3.5 will-change-[opacity,transform]"
@@ -1211,7 +1524,7 @@ onBeforeUnmount(() => {
 
       <!-- FLOATING SIGNBOARD (CTA BOX) - REVEALS SMOOTHLY AFTER SCROLL-DOWN GATE -->
       <div
-        class="relative z-20 mx-auto w-full max-w-[760px] px-8 will-change-[opacity,transform]"
+        class="relative z-20 mx-auto w-full max-w-[760px] px-4 md:px-8 will-change-[opacity,transform]"
         :style="{
           opacity: signboardReveal,
           transform: `translate3d(0, ${((1 - signboardReveal) * 42).toFixed(1)}px, 0) scale(${(0.93 + signboardReveal * 0.07).toFixed(4)})`,
@@ -1219,7 +1532,7 @@ onBeforeUnmount(() => {
         }"
       >
         <div
-          class="relative rounded-2xl bg-[#101620]/95 backdrop-blur-xl border border-mint/35 px-10 py-12 text-center shadow-[0_0_80px_rgba(16,185,129,0.18),0_28px_80px_rgba(0,0,0,0.84)] overflow-hidden"
+          class="relative rounded-2xl bg-[#101620]/95 backdrop-blur-xl border border-mint/35 px-6 py-8 md:px-10 md:py-12 text-center shadow-[0_0_80px_rgba(16,185,129,0.18),0_28px_80px_rgba(0,0,0,0.84)] overflow-hidden"
         >
           <!-- Subtle sweeping emerald shimmer line along top rim -->
           <span
@@ -1238,13 +1551,13 @@ onBeforeUnmount(() => {
           <span class="pointer-events-none absolute bottom-3.5 right-3.5 w-1.5 h-1.5 bg-mint/85 shadow-[0_0_8px_#10B981]" aria-hidden="true" />
 
           <!-- Eyebrow -->
-          <p class="font-mono text-[10.5px] uppercase tracking-[0.2em] text-mint">
+          <p class="font-mono text-[10px] md:text-[10.5px] uppercase tracking-[0.2em] text-mint">
             {{ HOME_COPY.cta.eyebrow }}
           </p>
 
           <!-- Balanced 2-Line Headline -->
-          <h2 class="mt-3.5 font-display font-extrabold text-ink-primary text-[38px] leading-[1.14] tracking-[-0.025em]">
-            <span class="whitespace-nowrap">Ready to find room for</span>
+          <h2 class="mt-3.5 font-display font-extrabold text-ink-primary text-[26px] sm:text-[32px] md:text-[38px] leading-[1.14] tracking-[-0.025em]">
+            <span class="sm:whitespace-nowrap">Ready to find room for</span>
             <br class="block">
             <span> your </span>
             <span class="editorial-mint whitespace-nowrap text-[1.06em]">
@@ -1253,7 +1566,7 @@ onBeforeUnmount(() => {
           </h2>
 
           <!-- Buttons Row -->
-          <div class="mt-7 flex flex-wrap items-center justify-center gap-6">
+          <div class="mt-6 md:mt-7 flex flex-wrap items-center justify-center gap-4 md:gap-6">
             <NuxtLink
               to="/map"
               class="btn-mint h-12 px-7 text-[15px] group shadow-[0_0_30px_rgba(16,185,129,0.48)]"
@@ -1274,22 +1587,17 @@ onBeforeUnmount(() => {
               {{ HOME_COPY.cta.secondaryBtn }}
             </a>
           </div>
-
-          <!-- Footnote -->
-          <p class="mt-6 font-mono text-[10px] uppercase tracking-[0.18em] text-ink-muted">
-            {{ HOME_COPY.cta.footnote }}
-          </p>
         </div>
       </div>
 
-      <!-- INTERACTIVE AURORA BANDUNG SUMMIT + SYMMETRIC NUSANTARA PAVILIONS -->
+      <!-- INTERACTIVE AURORA BANDUNG SUMMIT + SYMMETRIC NUSANTARA PAVILIONS (Full Uncropped Panorama on Mobile & Desktop!) -->
       <div
-        class="relative z-10 w-full -mt-8 transition-opacity duration-500"
+        class="relative z-10 w-full -mt-4 md:-mt-8 transition-opacity duration-500"
         :style="{ opacity: Math.max(0.18, summitRise) }"
       >
         <!-- SILKY 60FPS GPU-COMPOSITED AURORA BOREALIS CURTAINS (SEAMLESS TOP FADE, ZERO HARD CUTOFF!) -->
         <div
-          class="pointer-events-none absolute inset-x-0 -top-36 h-[78%] transition-opacity duration-700 ease-out"
+          class="pointer-events-none absolute inset-x-0 -top-24 md:-top-36 h-[78%] transition-opacity duration-700 ease-out"
           :style="{
             opacity: auroraIntensity,
             maskImage: 'linear-gradient(to bottom, transparent 0%, rgba(0,0,0,0.45) 26%, black 52%, black 86%, transparent 100%)',
@@ -1298,23 +1606,23 @@ onBeforeUnmount(() => {
           aria-hidden="true"
         >
           <div
-            class="absolute top-16 -left-[8%] w-[64%] h-[250px] rounded-full blur-[76px] summit-gpu-aurora-a"
+            class="absolute top-10 md:top-16 -left-[8%] w-[64%] h-[180px] md:h-[250px] rounded-full blur-[64px] md:blur-[76px] summit-gpu-aurora-a"
             style="background: linear-gradient(110deg, rgba(20, 184, 166, 0.05) 0%, rgba(16, 185, 129, 0.44) 38%, rgba(0, 229, 168, 0.56) 66%, rgba(20, 184, 166, 0.14) 100%);"
           />
           <div
-            class="absolute top-20 -right-[6%] w-[62%] h-[235px] rounded-full blur-[80px] summit-gpu-aurora-b"
+            class="absolute top-12 md:top-20 -right-[6%] w-[62%] h-[170px] md:h-[235px] rounded-full blur-[66px] md:blur-[80px] summit-gpu-aurora-b"
             style="background: linear-gradient(250deg, rgba(16, 185, 129, 0.08) 0%, rgba(52, 211, 153, 0.36) 35%, rgba(20, 184, 166, 0.44) 64%, rgba(245, 158, 11, 0.24) 100%);"
           />
           <div
-            class="absolute top-28 left-1/2 -translate-x-1/2 w-[56%] h-[210px] rounded-full blur-[72px] summit-gpu-aurora-c"
+            class="absolute top-16 md:top-28 left-1/2 -translate-x-1/2 w-[56%] h-[155px] md:h-[210px] rounded-full blur-[60px] md:blur-[72px] summit-gpu-aurora-c"
             style="background: radial-gradient(ellipse at center, rgba(0, 229, 168, 0.44), rgba(16, 185, 129, 0.18) 54%, transparent 78%);"
           />
         </div>
 
         <svg
-          viewBox="0 0 1440 600"
-          preserveAspectRatio="xMidYMid slice"
-          class="relative z-10 w-full h-[610px] block select-none"
+          :viewBox="fitReady && isMobile ? '310 20 820 560' : '0 0 1440 600'"
+          preserveAspectRatio="xMidYMax meet"
+          class="relative z-10 w-full aspect-[820/560] md:aspect-[1440/600] md:min-h-[520px] md:max-h-[660px] block select-none"
           fill="none"
           role="img"
           aria-label="Interactive mountain aurora and Ascend stepped summit diorama"
@@ -1650,9 +1958,9 @@ onBeforeUnmount(() => {
             <line x1="720" y1="462" x2="1360" y2="600" />
           </g>
 
-          <!-- 4. INTERACTIVE LEFT NUSANTARA PAVILION: BANDUNG COFFEE CRAFT SANCTUARY (2-TIER ARCHITECTURAL DAIS) -->
+          <!-- 4. INTERACTIVE LEFT NUSANTARA PAVILION: BANDUNG COFFEE CRAFT SANCTUARY (Desktop only; mobile focuses on main central summit) -->
           <g
-            class="cursor-pointer outline-none"
+            class="cursor-pointer outline-none hidden md:block"
             tabindex="0"
             role="button"
             aria-label="Nusantara Coffee Craft Sanctuary"
@@ -1790,9 +2098,9 @@ onBeforeUnmount(() => {
             />
           </g>
 
-          <!-- 5. INTERACTIVE RIGHT NUSANTARA PAVILION: 7-HEX (~500 M) SPATIAL ASTROLABE (2-TIER ARCHITECTURAL DAIS) -->
+          <!-- 5. INTERACTIVE RIGHT NUSANTARA PAVILION: 7-HEX (~500 M) SPATIAL ASTROLABE (Desktop only; mobile focuses on main central summit) -->
           <g
-            class="cursor-pointer outline-none"
+            class="cursor-pointer outline-none hidden md:block"
             tabindex="0"
             role="button"
             aria-label="500m Spatial Counting Ring Astrolabe"

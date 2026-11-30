@@ -27,7 +27,7 @@ const dotGrid = computed(() => {
 <template>
   <section id="masalah" class="relative z-20 pt-10 pb-24 bg-ground bg-signal-dots overflow-x-clip">
     <!-- Minimalist Nusantara Primary-Mint Section Divider -->
-    <div class="mx-auto max-w-frame px-8 mb-16" aria-hidden="true">
+    <div class="mx-auto max-w-frame px-5 md:px-8 mb-10 md:mb-16" aria-hidden="true">
       <div class="w-full flex items-center justify-center gap-3">
         <div
           class="h-px flex-1"
@@ -64,17 +64,17 @@ const dotGrid = computed(() => {
       </div>
     </div>
 
-    <div class="mx-auto max-w-frame px-8">
+    <div class="mx-auto max-w-frame px-5 md:px-8">
       <!-- Section Heading (Josefin Sans 600, 40/46, "eye" mint italic) -->
-      <div class="max-w-2xl mb-14">
+      <div class="max-w-2xl mb-9 md:mb-14">
         <p
           v-reveal="{ variant: 'up' }"
-          class="inline-flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.18em] text-mint mb-3"
+          class="inline-flex items-center gap-2 font-mono text-[10.5px] md:text-[11px] uppercase tracking-[0.18em] text-mint mb-3"
         >
           <span class="w-1.5 h-1.5 rounded-full bg-mint shadow-[0_0_8px_rgba(16,185,129,0.85)]" aria-hidden="true" />
           <span>{{ HOME_COPY.blindspots.eyebrow }}</span>
         </p>
-        <h2 v-reveal="{ variant: 'up', delay: 80 }" class="font-editorial font-semibold text-ink-primary text-[42px] leading-[1.15] tracking-[-0.01em]">
+        <h2 v-reveal="{ variant: 'up', delay: 80 }" class="font-editorial font-semibold text-ink-primary text-[30px] sm:text-[36px] md:text-[42px] leading-[1.15] tracking-[-0.01em]">
           {{ HOME_COPY.blindspots.headlinePrefix }}
           <span class="editorial-mint">{{ HOME_COPY.blindspots.headlineAccent }}</span>
           {{ HOME_COPY.blindspots.headlineSuffix }}
@@ -82,7 +82,7 @@ const dotGrid = computed(() => {
       </div>
 
       <!-- Three asymmetric chamfered cards with uncropped hover lift, primary-mint highlight, sheen sweep, and animated illustrations -->
-      <div class="flex flex-col gap-7">
+      <div class="flex flex-col gap-5 md:gap-7">
         <div
           v-for="(item, idx) in HOME_COPY.blindspots.items"
           :key="item.index"
@@ -91,9 +91,9 @@ const dotGrid = computed(() => {
         >
           <article
             class="blindspot-card group relative z-10"
-            :class="idx === 1 ? 'ml-14' : 'mr-14'"
+            :class="idx === 1 ? 'md:ml-14' : 'md:mr-14'"
           >
-            <div class="blindspot-card-inner p-10 min-h-[308px] grid grid-cols-12 gap-10 items-center">
+            <div class="blindspot-card-inner p-5 sm:p-7 md:p-10 min-h-0 md:min-h-[308px] grid grid-cols-1 md:grid-cols-12 gap-5 md:gap-10 items-center">
             <!-- Emerald depth wash on hover -->
             <div class="blindspot-card-glow-layer" aria-hidden="true" />
 
@@ -128,8 +128,8 @@ const dotGrid = computed(() => {
 
             <!-- Visual Illustration Panel (Stays crisp dark obsidian so glowing animations pop against mint hover card) -->
             <div
-              class="relative z-10 col-span-5 h-[228px] rounded-xl bg-[#0A0E14] border border-[#232836] overflow-hidden flex items-center justify-center p-4 transition-all duration-mid ease-signal group-hover:border-[#A7F3D0]/70 group-hover:shadow-[0_14px_32px_rgba(4,24,17,0.45)]"
-              :class="idx === 1 ? 'order-2' : 'order-1'"
+              class="relative z-10 md:col-span-5 h-[196px] sm:h-[214px] md:h-[228px] rounded-xl bg-[#0A0E14] border border-[#232836] overflow-hidden flex items-center justify-center p-3 sm:p-4 transition-all duration-mid ease-signal group-hover:border-[#A7F3D0]/70 group-hover:shadow-[0_14px_32px_rgba(4,24,17,0.45)]"
+              :class="idx === 1 ? 'order-1 md:order-2' : 'order-1'"
             >
               <!-- 01: Crowding you can't see (500 m radar scan revealing hidden rivals in neighboring lanes) -->
               <svg
@@ -417,8 +417,8 @@ const dotGrid = computed(() => {
 
             <!-- Copy Panel (Smoothly transitions typography to dark obsidian on primary-mint hover) -->
             <div
-              class="relative z-10 col-span-7 flex flex-col justify-center"
-              :class="idx === 1 ? 'order-1' : 'order-2'"
+              class="relative z-10 md:col-span-7 flex flex-col justify-center"
+              :class="idx === 1 ? 'order-2 md:order-1' : 'order-2'"
             >
               <span
                 class="inline-flex w-fit items-center px-2.5 py-1 -ml-2.5 rounded-md border border-transparent font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-mint transition-all duration-300 group-hover:bg-[#051B14]/15 group-hover:border-[#051B14]/25 group-hover:text-[#041711]"

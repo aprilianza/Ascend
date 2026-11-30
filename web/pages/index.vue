@@ -58,6 +58,26 @@ function handleSwapWings() {
   triggerSwapPulse('both')
 }
 
+function handleSelectStationForSide(side: 'left' | 'right', id: BusinessStationId) {
+  if (side === 'left') {
+    if (id === leftStation.value) return
+    if (id === rightStation.value) {
+      handleSwapWings()
+      return
+    }
+    leftStation.value = id
+    triggerSwapPulse('left')
+  } else {
+    if (id === rightStation.value) return
+    if (id === leftStation.value) {
+      handleSwapWings()
+      return
+    }
+    rightStation.value = id
+    triggerSwapPulse('right')
+  }
+}
+
 function openModal(tab: InfoModalTab) {
   modalTab.value = tab
   modalOpen.value = true
@@ -108,65 +128,70 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="min-h-screen bg-ground text-ink-primary overflow-x-clip">
-    <!-- 0. Floating Pill Navbar -->
-    <HomeNavbar :active-section="activeSection" @open-settings="settingsOpen = true" />
+    <!-- 0. Floating Pill Navbar (Unified Desktop Design, Cleanly Reflowed for Mobile) -->
+    <HomeNavbar
+      :active-section="activeSection"
+      @open-settings="settingsOpen = true"
+      @open-modal="openModal"
+    />
 
     <div
       class="bg-ground text-ink-primary overflow-x-clip"
       :style="fitReady && isCompact ? { width: `${HOME_DESIGN_WIDTH}px`, zoom: String(homeZoom) } : undefined"
     >
       <main>
-      <!-- 1. Centered 2D Hero with 15s Synced ASCEND Trail & Swappable 3D-Hex Side Wings -->
-      <HomeHero
-        :meta="meta"
-        :loading-meta="loadingMeta"
-        :left-station="leftStation"
-        :right-station="rightStation"
-        :swap-pulse-side="swapPulseSide"
-        @swap-wings="handleSwapWings"
-      />
+        <!-- 1. Centered 2D Hero with 15s Synced ASCEND Trail & Swappable 3D-Hex Side Wings -->
+        <HomeHero
+          :meta="meta"
+          :loading-meta="loadingMeta"
+          :left-station="leftStation"
+          :right-station="rightStation"
+          :swap-pulse-side="swapPulseSide"
+          @swap-wings="handleSwapWings"
+          @select-station-for-side="handleSelectStationForSide"
+        />
 
-      <!-- 1b. Interactive 8-Station Enlarged 3D-Hex Business Strip + Scroll Cue -->
-      <HomeMarquee
-        :left-station="leftStation"
-        :right-station="rightStation"
-        @select-station="handleSelectStation"
-      />
+        <!-- 1b. Interactive 8-Station Enlarged 3D-Hex Business Strip + Scroll Cue -->
+        <HomeMarquee
+          :left-station="leftStation"
+          :right-station="rightStation"
+          @select-station="handleSelectStation"
+        />
 
-      <!-- 1c. Scroll-Driven GTA VI Style Bandung Valley Video Zoom-Out Showcase -->
-      <HomeStoryShowcase />
+        <!-- 1c. Scroll-Driven GTA VI Style Bandung Valley Video Zoom-Out Showcase -->
+        <HomeStoryShowcase />
 
-      <!-- 2. Background: "Busy isn't room." -->
-      <HomeBackground />
+        <!-- 2. Background: "Busy isn't room." -->
+        <HomeBackground />
 
-      <!-- 3. Three Things the Eye Misses -->
-      <HomeBlindspots />
+        <!-- 3. Three Things the Eye Misses -->
+        <HomeBlindspots />
 
-      <!-- 3b. Self-Contained Counting Layer Concentric Hexagon Portal -->
-      <HomeHexPortal />
+        <!-- 3b. Self-Contained Counting Layer Concentric Hexagon Portal -->
+        <HomeHexPortal />
 
-      <!-- 4. Solution: Interactive 19-Cell Cluster -->
-      <HomeSolution
-        :meta="meta"
-        :loading="loadingMeta"
-        :error="error"
-        @retry="retryLoad"
-      />
+        <!-- 4. Solution: Interactive 19-Cell Cluster -->
+        <HomeSolution
+          :meta="meta"
+          :loading="loadingMeta"
+          :error="error"
+          @retry="retryLoad"
+        />
 
-      <!-- 5. Features: 12-Col Bento Grid -->
-      <HomeFeatures />
+        <!-- 5. Features: 12-Col Bento Grid -->
+        <HomeFeatures />
 
-      <!-- 6. How It Works + Honest Non-Goals Band -->
-      <HomeHowItWorks />
+        <!-- 6. How It Works + Honest Non-Goals Band -->
+        <HomeHowItWorks />
 
-      <!-- 7. Team Rosun Gank -->
-      <HomeTeam />
+        <!-- 7. Team Rosun Gank -->
+        <HomeTeam />
 
-      <!-- 8. Call to Action: "PAPAN NAMA" -->
-      <HomeCtaSignboard />
-    </main>
+        <!-- 8. Call to Action: "PAPAN NAMA" -->
+        <HomeCtaSignboard />
+      </main>
 
-    <!-- 9. Footer: "PETA JALUR NIAGA" -->
+      <!-- 9. Footer: "PETA JALUR NIAGA" -->
       <HomeFooter
         :meta="meta"
         :loading-meta="loadingMeta"

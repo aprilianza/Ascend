@@ -760,7 +760,7 @@ onBeforeUnmount(() => {
 
         <!-- LEFT WING: NUSANTARA COFFEE SHOP ("KEDAI KOPI") & CYCLING SME SCALE BADGES (VERTICALLY CENTERED!) -->
         <div
-          class="pointer-events-none flex flex-col items-center gap-2.5 absolute left-8 top-1/2 -translate-y-1/2 z-20 w-[184px] loader-wing-float-a"
+          class="pointer-events-none hidden md:flex flex-col items-center gap-2.5 absolute left-8 top-1/2 -translate-y-1/2 z-20 w-[184px] loader-wing-float-a"
           aria-hidden="true"
         >
           <div class="relative w-[124px] h-[106px] flex items-center justify-center">
@@ -797,7 +797,7 @@ onBeforeUnmount(() => {
 
         <!-- RIGHT WING: NUSANTARA SPATIAL COMPASS & 7-HEX (~500 M) COUNTING RADAR (VERTICALLY CENTERED!) -->
         <div
-          class="pointer-events-none flex flex-col items-center gap-2.5 absolute right-8 top-1/2 -translate-y-1/2 z-20 w-[184px] loader-wing-float-b"
+          class="pointer-events-none hidden md:flex flex-col items-center gap-2.5 absolute right-8 top-1/2 -translate-y-1/2 z-20 w-[184px] loader-wing-float-b"
           aria-hidden="true"
         >
           <div class="relative w-[122px] h-[114px] flex items-center justify-center">
@@ -836,11 +836,11 @@ onBeforeUnmount(() => {
         </div>
 
         <!-- TOP ORNATE NUSANTARA FILIGREE EYEBROW -->
-        <div class="relative z-20 pt-8 px-6 flex justify-center">
-          <div class="inline-flex items-center justify-center gap-4 font-mono text-[11px] uppercase tracking-[0.2em] text-[#34D399] whitespace-nowrap">
+        <div class="relative z-20 pt-8 px-4 sm:px-6 flex justify-center">
+          <div class="inline-flex items-center justify-center gap-3 sm:gap-4 font-mono text-[10px] sm:text-[11px] uppercase tracking-[0.16em] sm:tracking-[0.2em] text-[#34D399] whitespace-nowrap">
             <svg
               viewBox="0 0 110 34"
-              class="block w-24 h-7 text-[#10B981] drop-shadow-[0_0_12px_rgba(16,185,129,0.62)] shrink-0"
+              class="hidden sm:block w-24 h-7 text-[#10B981] drop-shadow-[0_0_12px_rgba(16,185,129,0.62)] shrink-0"
               fill="none"
               aria-hidden="true"
             >
@@ -872,7 +872,7 @@ onBeforeUnmount(() => {
 
             <svg
               viewBox="0 0 110 34"
-              class="block w-24 h-7 text-[#10B981] drop-shadow-[0_0_12px_rgba(16,185,129,0.62)] shrink-0 -scale-x-100"
+              class="hidden sm:block w-24 h-7 text-[#10B981] drop-shadow-[0_0_12px_rgba(16,185,129,0.62)] shrink-0 -scale-x-100"
               fill="none"
               aria-hidden="true"
             >

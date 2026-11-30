@@ -37,11 +37,19 @@ const step2Neighbors = [
 const sectionRef = ref<HTMLElement | null>(null)
 const timelineRef = ref<HTMLElement | null>(null)
 const rowRefs = ref<Array<HTMLElement | null>>([])
+const nodeRefs = ref<Array<HTMLElement | null>>([])
+const mobilePathRef = ref<SVGPathElement | null>(null)
 
 const hoveredStep = ref<string | null>(null)
 const reducedMotion = ref(false)
 const smoothProgress = ref(0)
 const nodeFractions = ref<number[]>([0.11, 0.37, 0.63, 0.89])
+
+// Mobile (< 768px) dynamic zig-zag SVG spine (Left -> Right -> Left -> Right)
+const mobileSvgW = ref(350)
+const mobileSvgH = ref(1600)
+const mobileZigZagD = ref('M 22 0 L 22 1600')
+const mobilePathLen = ref(1600)
 
 let targetProgress = 0
 let rafId = 0
@@ -64,20 +72,115 @@ function setRowRef(el: Element | ComponentPublicInstance | null, idx: number) {
   rowRefs.value[idx] = el instanceof HTMLElement ? el : null
 }
 
+function setNodeRef(el: Element | ComponentPublicInstance | null, idx: number) {
+  nodeRefs.value[idx] = el instanceof HTMLElement ? el : null
+}
+
 function measureNodePositions() {
   if (!timelineRef.value) return
   const tRect = timelineRef.value.getBoundingClientRect()
+  const w = Math.max(260, tRect.width)
   const h = Math.max(1, tRect.height)
-  const measured = rowRefs.value.map((row, idx) => {
+  mobileSvgW.value = Math.round(w)
+  mobileSvgH.value = Math.round(h)
+
+  // Build exact mobile zig-zag path threading cleanly through Node 1 (left) -> Node 2 (right) -> Node 3 (left) -> Node 4 (right)
+  const leftX = 22
+  const rightX = Math.max(leftX + 80, w - 22)
+  const r = 18
+  const rowBoxes = rowRefs.value.map((row) => {
+    if (!row) return null
+    const rr = row.getBoundingClientRect()
+    return { top: rr.top - tRect.top, bottom: rr.bottom - tRect.top }
+  })
+
+  if (rowBoxes.length === 4 && rowBoxes.every(Boolean)) {
+    const b0 = rowBoxes[0]!
+    const b1 = rowBoxes[1]!
+    const b2 = rowBoxes[2]!
+    const b3 = rowBoxes[3]!
+    const yMid01 = (b0.bottom + b1.top) * 0.5
+    const yMid12 = (b1.bottom + b2.top) * 0.5
+    const yMid23 = (b2.bottom + b3.top) * 0.5
+
+    mobileZigZagD.value = [
+      `M ${leftX} 0`,
+      `L ${leftX} ${(yMid01 - r).toFixed(1)}`,
+      `Q ${leftX} ${yMid01.toFixed(1)}, ${(leftX + r).toFixed(1)} ${yMid01.toFixed(1)}`,
+      `L ${(rightX - r).toFixed(1)} ${yMid01.toFixed(1)}`,
+      `Q ${rightX} ${yMid01.toFixed(1)}, ${rightX} ${(yMid01 + r).toFixed(1)}`,
+      `L ${rightX} ${(yMid12 - r).toFixed(1)}`,
+      `Q ${rightX} ${yMid12.toFixed(1)}, ${(rightX - r).toFixed(1)} ${yMid12.toFixed(1)}`,
+      `L ${(leftX + r).toFixed(1)} ${yMid12.toFixed(1)}`,
+      `Q ${leftX} ${yMid12.toFixed(1)}, ${leftX} ${(yMid12 + r).toFixed(1)}`,
+      `L ${leftX} ${(yMid23 - r).toFixed(1)}`,
+      `Q ${leftX} ${yMid23.toFixed(1)}, ${(leftX + r).toFixed(1)} ${yMid23.toFixed(1)}`,
+      `L ${(rightX - r).toFixed(1)} ${yMid23.toFixed(1)}`,
+      `Q ${rightX} ${yMid23.toFixed(1)}, ${rightX} ${(yMid23 + r).toFixed(1)}`,
+      `L ${rightX} ${h.toFixed(1)}`,
+    ].join(' ')
+
+    const bridgeSpan = Math.max(0, rightX - leftX)
+    const seg0 = yMid01
+    const seg1 = bridgeSpan + (yMid12 - yMid01)
+    const seg2 = bridgeSpan + (yMid23 - yMid12)
+    const seg3 = bridgeSpan + Math.max(0, h - yMid23)
+    const totalApprox = Math.max(1, seg0 + seg1 + seg2 + seg3)
+
+    nextTick(() => {
+      if (mobilePathRef.value) {
+        mobilePathLen.value = Math.max(1, mobilePathRef.value.getTotalLength())
+      }
+    })
+
+    // On mobile (< 768px), synchronize node ignition to exact zig-zag path distance!
+    if (typeof window !== 'undefined' && window.innerWidth < 768) {
+      const nodeYs = HOME_COPY.value.howItWorks.steps.map((_, idx) => {
+        const node = nodeRefs.value[idx]
+        if (node) {
+          const nRect = node.getBoundingClientRect()
+          return nRect.top + nRect.height * 0.5 - tRect.top
+        }
+        return [b0.top + 46, b1.top + 46, b2.top + 46, b3.top + 46][idx] ?? 0
+      })
+      const d0 = clamp(nodeYs[0]! / totalApprox, 0.03, 0.96)
+      const d1 = clamp((seg0 + bridgeSpan + Math.max(0, nodeYs[1]! - yMid01)) / totalApprox, 0.03, 0.96)
+      const d2 = clamp((seg0 + seg1 + bridgeSpan + Math.max(0, nodeYs[2]! - yMid12)) / totalApprox, 0.03, 0.96)
+      const d3 = clamp((seg0 + seg1 + seg2 + bridgeSpan + Math.max(0, nodeYs[3]! - yMid23)) / totalApprox, 0.03, 0.96)
+      nodeFractions.value = [d0, d1, d2, d3]
+      return
+    }
+  }
+
+  const measured = HOME_COPY.value.howItWorks.steps.map((_, idx) => {
+    const node = nodeRefs.value[idx]
+    if (node) {
+      const nRect = node.getBoundingClientRect()
+      return clamp((nRect.top + nRect.height * 0.5 - tRect.top) / h, 0.04, 0.96)
+    }
+    const row = rowRefs.value[idx]
     if (!row) return [0.11, 0.37, 0.63, 0.89][idx] ?? 0.5
-    const r = row.getBoundingClientRect()
-    const centerRel = (r.top + r.height * 0.5 - tRect.top) / h
+    const rBox = row.getBoundingClientRect()
+    const centerRel = (rBox.top + rBox.height * 0.5 - tRect.top) / h
     return clamp(centerRel, 0.06, 0.94)
   })
   if (measured.length === HOME_COPY.value.howItWorks.steps.length) {
     nodeFractions.value = measured
   }
 }
+
+const mobileCometPt = computed(() => {
+  const pathEl = mobilePathRef.value
+  const len = mobilePathLen.value
+  if (!pathEl || len <= 0) return { x: 22, y: 0, visible: false }
+  const p = clamp(smoothProgress.value, 0, 1)
+  try {
+    const pt = pathEl.getPointAtLength(p * len)
+    return { x: pt.x, y: pt.y, visible: !reducedMotion.value && p > 0.015 && p < 0.995 }
+  } catch {
+    return { x: 22, y: 0, visible: false }
+  }
+})
 
 function measureScrollProgress() {
   if (!timelineRef.value) return
@@ -191,37 +294,89 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <section id="cara-kerja" ref="sectionRef" class="relative py-28 bg-ground overflow-x-clip">
-    <div class="mx-auto max-w-frame px-8">
+  <section id="cara-kerja" ref="sectionRef" class="relative py-16 md:py-28 bg-ground overflow-x-clip">
+    <div class="mx-auto max-w-frame px-5 md:px-8">
       <!-- Centered Editorial Header Directly Above the Luminous Spine -->
-      <div class="mx-auto max-w-3xl text-center mb-20">
+      <div class="mx-auto max-w-3xl text-center mb-12 md:mb-20">
         <p
           v-reveal="{ variant: 'up' }"
-          class="inline-flex items-center justify-center gap-2 font-mono text-[11px] uppercase tracking-[0.2em] text-mint mb-3.5"
+          class="inline-flex items-center justify-center gap-2 font-mono text-[10.5px] md:text-[11px] uppercase tracking-[0.2em] text-mint mb-3 md:mb-3.5"
         >
           <span class="w-1.5 h-1.5 rounded-full bg-mint shadow-[0_0_8px_rgba(16,185,129,0.9)]" aria-hidden="true" />
           <span>{{ HOME_COPY.howItWorks.eyebrow }}</span>
         </p>
         <h2
           v-reveal="{ variant: 'up', delay: 80 }"
-          class="font-editorial font-semibold text-ink-primary text-[46px] leading-[1.12] tracking-[-0.015em]"
+          class="font-editorial font-semibold text-ink-primary text-[30px] sm:text-[38px] md:text-[46px] leading-[1.12] tracking-[-0.015em]"
         >
           {{ HOME_COPY.howItWorks.headlinePrefix }}
           <span class="editorial-mint">{{ HOME_COPY.howItWorks.headlineAccent }}</span>
         </h2>
       </div>
 
-      <!-- Scroll-Illuminated Alternating Timeline with Luminous Spine, Blazing Comet Tip & Sparks -->
+      <!-- Scroll-Illuminated Timeline with Desktop Centered Spine & Unique Mobile Zig-Zag Spine (1 Left -> 2 Right -> 3 Left -> 4 Right) -->
       <div ref="timelineRef" class="relative py-4">
-        <!-- Base unlit vertical spine track -->
+        <!-- MOBILE-ONLY ZIG-ZAG LUMINOUS SPINE & RIDING COMET ORB (1 Left -> 2 Right -> 3 Left -> 4 Right) -->
+        <svg
+          :viewBox="`0 0 ${mobileSvgW} ${mobileSvgH}`"
+          class="md:hidden pointer-events-none absolute inset-0 w-full h-full overflow-visible z-10"
+          fill="none"
+          aria-hidden="true"
+        >
+          <defs>
+            <linearGradient id="hiw-zigzag-beam" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stop-color="#14B8A6" stop-opacity="0.35" />
+              <stop offset="45%" stop-color="#10B981" />
+              <stop offset="85%" stop-color="#34D399" />
+              <stop offset="100%" stop-color="#ECFDF5" />
+            </linearGradient>
+            <filter id="hiw-zigzag-glow" x="-30%" y="-10%" width="160%" height="120%">
+              <feGaussianBlur stdDeviation="3.5" result="b" />
+              <feMerge>
+                <feMergeNode in="b" />
+                <feMergeNode in="SourceGraphic" />
+              </feMerge>
+            </filter>
+          </defs>
+
+          <!-- Dormant base zig-zag track -->
+          <path
+            :d="mobileZigZagD"
+            stroke="#232B38"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          />
+
+          <!-- Scroll-drawn luminous Luhur Mint zig-zag energy beam -->
+          <path
+            ref="mobilePathRef"
+            :d="mobileZigZagD"
+            stroke="url(#hiw-zigzag-beam)"
+            stroke-width="2.4"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            filter="url(#hiw-zigzag-glow)"
+            :stroke-dasharray="mobilePathLen"
+            :stroke-dashoffset="Math.max(0, mobilePathLen * (1 - smoothProgress))"
+          />
+
+          <!-- Exact dead-center luminous comet head riding the mobile zig-zag curve -->
+          <g v-if="mobileCometPt.visible" filter="url(#hiw-zigzag-glow)">
+            <circle :cx="mobileCometPt.x" :cy="mobileCometPt.y" r="10" fill="#10B981" fill-opacity="0.28" />
+            <circle :cx="mobileCometPt.x" :cy="mobileCometPt.y" r="5.5" fill="#ECFDF5" stroke="#00E5A8" stroke-width="1.4" />
+          </g>
+        </svg>
+
+        <!-- DESKTOP-ONLY (md+) Base unlit vertical spine track (dead center, exact 2px match with beam) -->
         <div
-          class="pointer-events-none absolute top-0 bottom-0 left-1/2 -translate-x-1/2 w-[1.5px] bg-gradient-to-b from-transparent via-[#232B38] to-transparent"
+          class="hidden md:block pointer-events-none absolute top-0 bottom-0 left-1/2 -translate-x-1/2 w-[2px] bg-gradient-to-b from-transparent via-[#232B38] to-transparent"
           aria-hidden="true"
         />
 
-        <!-- Dynamic scroll-filled luminous Luhur Mint energy beam -->
+        <!-- DESKTOP-ONLY (md+) Dynamic scroll-filled luminous Luhur Mint energy beam -->
         <div
-          class="pointer-events-none absolute top-0 left-1/2 -translate-x-1/2 w-[2px] rounded-full will-change-[height]"
+          class="hidden md:block pointer-events-none absolute top-0 left-1/2 -translate-x-1/2 w-[2px] rounded-full will-change-[height]"
           :style="{
             height: `${(smoothProgress * 100).toFixed(3)}%`,
             background: 'linear-gradient(180deg, rgba(20, 184, 166, 0.25) 0%, #10B981 48%, #34D399 88%, #ECFDF5 100%)',
@@ -230,37 +385,38 @@ onBeforeUnmount(() => {
           aria-hidden="true"
         />
 
-        <!-- Blazing Scroll Comet Head + Drifting Emerald Sparks ("percikan") Riding the Beam Tip -->
+        <!-- DESKTOP-ONLY (md+) Blazing Scroll Comet Head + Drifting Emerald Sparks ("percikan") Riding the Beam Tip -->
         <div
           v-if="!reducedMotion && smoothProgress > 0.02 && smoothProgress < 0.995"
-          class="pointer-events-none absolute left-1/2 z-20"
+          class="hidden md:flex pointer-events-none absolute left-1/2 -translate-x-1/2 -translate-y-1/2 z-20 w-3 h-3 items-center justify-center"
           :style="{ top: `${(smoothProgress * 100).toFixed(3)}%` }"
           aria-hidden="true"
         >
           <!-- Core luminous droplet + emerald halo -->
           <span
-            class="hiw-comet-head absolute left-0 top-0 w-3 h-3 rounded-full bg-[#ECFDF5]"
+            class="hiw-comet-head block w-3 h-3 rounded-full bg-[#ECFDF5]"
             style="box-shadow: 0 0 12px 3px rgba(0, 229, 168, 0.95), 0 0 28px 8px rgba(16, 185, 129, 0.55);"
           />
-          <!-- Drifting emerald sparks scattering gently from comet head -->
-          <span class="hiw-spark-a absolute -left-0.5 -top-0.5 w-1.5 h-1.5 rounded-full bg-[#6EE7B7] shadow-[0_0_8px_#00E5A8]" />
-          <span class="hiw-spark-b absolute -left-0.5 -top-0.5 w-1 h-1 rounded-full bg-[#ECFDF5] shadow-[0_0_8px_#34D399]" />
-          <span class="hiw-spark-c absolute -left-0.5 -top-0.5 w-1 h-1 rounded-full bg-[#14B8A6] shadow-[0_0_6px_#14B8A6]" />
+          <!-- Drifting emerald sparks scattering gently from comet center (hidden cleanly under Calm / reduced-motion) -->
+          <span class="hiw-spark-a absolute left-1/2 top-1/2 w-1.5 h-1.5 rounded-full bg-[#6EE7B7] shadow-[0_0_8px_#00E5A8]" />
+          <span class="hiw-spark-b absolute left-1/2 top-1/2 w-1 h-1 rounded-full bg-[#ECFDF5] shadow-[0_0_8px_#34D399]" />
+          <span class="hiw-spark-c absolute left-1/2 top-1/2 w-1 h-1 rounded-full bg-[#14B8A6] shadow-[0_0_6px_#14B8A6]" />
         </div>
 
-        <!-- 4 Alternating Illuminated Steps with Opposite-Side Visual Illustrations -->
-        <div class="flex flex-col gap-16">
+        <!-- 4 Illuminated Steps with Animated Visual Illustrations (Unique Zig-Zag on mobile, alternating on md+) -->
+        <div class="flex flex-col gap-14 md:gap-16">
           <div
             v-for="(step, idx) in HOME_COPY.howItWorks.steps"
             :key="step.num"
             :ref="el => setRowRef(el, idx)"
-            class="relative grid grid-cols-12 gap-0 items-center"
+            class="relative grid grid-cols-1 md:grid-cols-12 gap-4 md:gap-0 items-center"
+            :class="idx % 2 === 0 ? 'pl-14 pr-0 md:px-0' : 'pr-14 pl-0 md:px-0'"
             @mouseenter="hoveredStep = step.num"
             @mouseleave="hoveredStep = null"
           >
-            <!-- Primary Horizontal Connector Arm (Desktop: Center Hexagon -> Explanation Card) -->
+            <!-- Primary Horizontal Connector Arm (Desktop md+: Center Hexagon -> Explanation Card) -->
             <div
-              class="pointer-events-none block absolute top-1/2 -translate-y-1/2 h-[1.5px] z-10 overflow-hidden"
+              class="pointer-events-none hidden md:block absolute top-1/2 -translate-y-1/2 h-[1.5px] z-10 overflow-hidden"
               :style="
                 idx % 2 === 0
                   ? { left: '41.6667%', right: 'calc(50% + 21px)' }
@@ -279,9 +435,9 @@ onBeforeUnmount(() => {
               />
             </div>
 
-            <!-- Complementary Horizontal Connector Arm (Desktop: Center Hexagon -> Opposite Visual Diagram) -->
+            <!-- Complementary Horizontal Connector Arm (Desktop md+: Center Hexagon -> Opposite Visual Diagram) -->
             <div
-              class="pointer-events-none block absolute top-1/2 -translate-y-1/2 h-[1.5px] z-10 overflow-hidden"
+              class="pointer-events-none hidden md:block absolute top-1/2 -translate-y-1/2 h-[1.5px] z-10 overflow-hidden"
               :style="
                 idx % 2 === 0
                   ? { left: 'calc(50% + 21px)', right: '41.6667%' }
@@ -302,9 +458,11 @@ onBeforeUnmount(() => {
 
             <span class="hidden" aria-hidden="true" />
 
-            <!-- Center Hexagon Ignition Node + Sparks -->
+            <!-- Hexagon Ignition Node + Sparks (Zig-Zag Left/Right on mobile, center on md+) -->
             <div
-              class="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-20 flex items-center justify-center"
+              :ref="el => setNodeRef(el, idx)"
+              class="absolute top-6 md:left-1/2 md:right-auto md:top-1/2 md:-translate-x-1/2 md:-translate-y-1/2 z-20 flex items-center justify-center"
+              :class="idx % 2 === 0 ? 'left-[22px] -translate-x-1/2' : 'right-[22px] translate-x-1/2'"
               aria-hidden="true"
             >
               <!-- Soft radial ambient emerald glow behind ignited hexagon -->
@@ -324,8 +482,8 @@ onBeforeUnmount(() => {
 
               <!-- Tiny drifting emerald sparks around the active node -->
               <template v-if="!reducedMotion && stepGlow(idx, step.num) > 0.6">
-                <span class="hiw-spark-a pointer-events-none absolute w-1.5 h-1.5 rounded-full bg-[#6EE7B7]" />
-                <span class="hiw-spark-b pointer-events-none absolute w-1 h-1 rounded-full bg-[#ECFDF5]" />
+                <span class="hiw-spark-a pointer-events-none absolute left-1/2 top-1/2 w-1.5 h-1.5 rounded-full bg-[#6EE7B7]" />
+                <span class="hiw-spark-b pointer-events-none absolute left-1/2 top-1/2 w-1 h-1 rounded-full bg-[#ECFDF5]" />
               </template>
 
               <svg
@@ -366,8 +524,8 @@ onBeforeUnmount(() => {
             <div
               :class="
                 idx % 2 === 0
-                  ? 'col-span-5 col-start-1 row-start-1'
-                  : 'col-span-5 col-start-8 row-start-1'
+                  ? 'md:col-span-5 md:col-start-1 md:row-start-1'
+                  : 'md:col-span-5 md:col-start-8 md:row-start-1'
               "
             >
               <div
@@ -384,10 +542,10 @@ onBeforeUnmount(() => {
                     : '0 10px 24px rgba(0, 0, 0, 0.28)',
                 }"
               >
-                <!-- Clean Vertical Emerald Accent Spine Facing the Center Timeline (Instant Narrative Cue, Zero Glare) -->
+                <!-- Clean Vertical Emerald Accent Spine Facing the Active Timeline Node (Mobile Zig-Zag & Desktop Center!) -->
                 <div
                   class="pointer-events-none absolute inset-y-4 w-[3px] rounded-full transition-opacity duration-400"
-                  :class="idx % 2 === 0 ? 'right-0' : 'left-0'"
+                  :class="idx % 2 === 0 ? 'left-0 md:left-auto md:right-0' : 'right-0 md:right-auto md:left-0'"
                   :style="{
                     opacity: (0.35 + stepGlow(idx, step.num) * 0.65).toFixed(3),
                     background: 'linear-gradient(180deg, rgba(16, 185, 129, 0.25) 0%, #10B981 50%, rgba(20, 184, 166, 0.25) 100%)',
@@ -404,7 +562,7 @@ onBeforeUnmount(() => {
                   {{ step.num }}
                 </span>
 
-                <div class="relative z-10 p-7">
+                <div class="relative z-10 p-5 md:p-7">
                   <div class="flex items-center justify-between gap-3">
                     <span class="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-white/[0.05] border border-white/10 font-mono text-[10px] uppercase tracking-[0.16em] text-[#A7F3D0]">
                       <UiKawungIcon
@@ -427,10 +585,10 @@ onBeforeUnmount(() => {
                     </span>
                   </div>
 
-                  <h3 class="mt-4 font-editorial font-semibold text-[#F8FAFC] text-[25px] leading-snug tracking-[-0.01em]">
+                  <h3 class="mt-3.5 md:mt-4 font-editorial font-semibold text-[#F8FAFC] text-[21px] md:text-[25px] leading-snug tracking-[-0.01em]">
                     {{ step.title }}
                   </h3>
-                  <p class="mt-2.5 font-sans text-[14.5px] leading-[1.7] text-[#B8C5D6]">
+                  <p class="mt-2 md:mt-2.5 font-sans text-[13.5px] md:text-[14.5px] leading-[1.68] md:leading-[1.7] text-[#B8C5D6]">
                     {{ step.description }}
                   </p>
                 </div>
@@ -441,8 +599,8 @@ onBeforeUnmount(() => {
             <div
               :class="
                 idx % 2 === 0
-                  ? 'col-span-5 col-start-8 row-start-1'
-                  : 'col-span-5 col-start-1 row-start-1'
+                  ? 'md:col-span-5 md:col-start-8 md:row-start-1'
+                  : 'md:col-span-5 md:col-start-1 md:row-start-1'
               "
             >
               <div
@@ -854,23 +1012,23 @@ onBeforeUnmount(() => {
             aria-hidden="true"
           />
 
-          <div class="relative z-10 p-8">
-            <div class="flex flex-row items-center justify-between gap-2 pb-5 border-b border-white/10">
+          <div class="relative z-10 p-5 sm:p-6 md:p-8">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 md:pb-5 border-b border-white/10">
               <div>
-                <p class="font-mono text-[10.5px] uppercase tracking-[0.16em] text-signal-coral mb-1.5">
+                <p class="font-mono text-[10px] md:text-[10.5px] uppercase tracking-[0.16em] text-signal-coral mb-1.5">
                   {{ HOME_COPY.howItWorks.doesNotEyebrow }}
                 </p>
-                <h3 class="font-editorial font-semibold text-ink-primary text-[26px] leading-snug">
+                <h3 class="font-editorial font-semibold text-ink-primary text-[22px] md:text-[26px] leading-snug">
                   {{ HOME_COPY.howItWorks.doesNotTitle }}
                 </h3>
               </div>
-              <span class="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-muted">
+              <span class="font-mono text-[9.5px] md:text-[10px] uppercase tracking-[0.12em] text-ink-muted">
                 OPEN DATA TRANSPARENCY
               </span>
             </div>
 
-            <!-- Single-Row 4-Column Frosted Glass Tiles -->
-            <div class="mt-6 grid grid-cols-4 gap-3.5">
+            <!-- Frosted Glass Tiles (Responsive 1 -> 2 -> 4 Columns) -->
+            <div class="mt-5 md:mt-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 md:gap-3.5">
               <div
                 v-for="(item, idx) in HOME_COPY.howItWorks.doesNotItems"
                 :key="idx"
