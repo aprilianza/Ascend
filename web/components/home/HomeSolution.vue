@@ -80,14 +80,11 @@ const reducedMotion = ref<boolean>(false)
 let cycleTimer: ReturnType<typeof setTimeout> | null = null
 let viewObserver: IntersectionObserver | null = null
 
-const isAutoRunning = computed(() => !reducedMotion.value && !settings.calmMotion.value && isInView.value)
-
-watch(settings.calmMotion, (calm) => {
-  if (calm && viewMode.value === 'seen') {
-    applyAutoStep(1)
-  }
+const isAutoRunning = computed(() => !reducedMotion.value && isInView.value)
+const currentStepDurationMs = computed(() => {
+  const base = autoSteps[stepIndex.value]?.durationMs ?? 4800
+  return settings.calmMotion.value ? Math.round(base * 1.45) : base
 })
-const currentStepDurationMs = computed(() => autoSteps[stepIndex.value]?.durationMs ?? 4800)
 
 const inspectedCell = computed(() =>
   clusterCells.find(c => c.id === inspectedCellId.value) ?? clusterCells[0]!,
@@ -250,7 +247,7 @@ function clearCycleTimer() {
 function scheduleNextStep() {
   clearCycleTimer()
   if (!isAutoRunning.value) return
-  const waitMs = autoSteps[stepIndex.value]?.durationMs ?? 4800
+  const waitMs = currentStepDurationMs.value
   cycleTimer = setTimeout(() => {
     applyAutoStep((stepIndex.value + 1) % autoSteps.length)
     scheduleNextStep()
@@ -319,7 +316,7 @@ onMounted(() => {
       (entries) => {
         isInView.value = Boolean(entries[0]?.isIntersecting)
       },
-      { threshold: 0.16 },
+      { threshold: 0.02, rootMargin: '80px 0px 80px 0px' },
     )
     viewObserver.observe(sectionRef.value)
   } else {
@@ -524,7 +521,7 @@ const summaryStats = computed(() => {
 
                 <!-- Subtle live geospatial radar sweep across hex field -->
                 <div
-                  v-if="viewMode === 'counted' && !reducedMotion && !settings.calmMotion.value"
+                  v-if="viewMode === 'counted' && !reducedMotion"
                   class="pointer-events-none absolute inset-y-0 left-0 w-44 sol-scan-beam"
                   style="background: linear-gradient(90deg, transparent 0%, rgba(16, 185, 129, 0.09) 50%, transparent 100%);"
                   aria-hidden="true"

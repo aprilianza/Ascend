@@ -24,8 +24,10 @@ let viewObserver: IntersectionObserver | null = null
 const activeStage = computed(() => stages.value[activeIndex.value] ?? stages.value[2]!)
 
 const isAutoRunning = computed(() =>
-  !reducedMotion.value && !settings.calmMotion.value && !isHoverPaused.value && isInView.value,
+  !reducedMotion.value && !isHoverPaused.value && isInView.value,
 )
+
+const cycleDurationMs = computed(() => (settings.calmMotion.value ? 6200 : 4000))
 
 const stageTheme = computed(() => {
   const id: StageId = activeStage.value.id
@@ -73,7 +75,7 @@ function startCycleTimer() {
   cycleTimer = setInterval(() => {
     activeIndex.value = (activeIndex.value + 1) % stages.value.length
     cycleKey.value += 1
-  }, CYCLE_MS)
+  }, cycleDurationMs.value)
 }
 
 function selectStage(idx: number) {
@@ -90,10 +92,18 @@ function handleTickClick(tickValue: number) {
   else selectStage(2)
 }
 
-watch(isAutoRunning, (running) => {
+watch([isAutoRunning, cycleDurationMs], ([running]) => {
   if (running) startCycleTimer()
   else clearCycleTimer()
 })
+
+function handlePointerEnterSpectrum(e: PointerEvent) {
+  if (e.pointerType !== 'touch') isHoverPaused.value = true
+}
+
+function handlePointerLeaveSpectrum(e: PointerEvent) {
+  if (e.pointerType !== 'touch') isHoverPaused.value = false
+}
 
 onMounted(() => {
   reducedMotion.value = window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -109,7 +119,7 @@ onMounted(() => {
       (entries) => {
         isInView.value = Boolean(entries[0]?.isIntersecting)
       },
-      { threshold: 0.15 },
+      { threshold: 0.02, rootMargin: '80px 0px 80px 0px' },
     )
     viewObserver.observe(sectionRef.value)
   } else {
@@ -179,8 +189,8 @@ onBeforeUnmount(() => {
       <div
         v-reveal="{ variant: 'up', delay: 180 }"
         class="mt-10 md:mt-14 pt-6 md:pt-8 border-t border-[#232836]/80"
-        @mouseenter="isHoverPaused = true"
-        @mouseleave="isHoverPaused = false"
+        @pointerenter="handlePointerEnterSpectrum"
+        @pointerleave="handlePointerLeaveSpectrum"
       >
         <!-- Single Clean Context Row: Concise Readout (left) + Minimal Stage Selector (right) -->
         <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 md:gap-4 mb-6 md:mb-7">
@@ -225,7 +235,10 @@ onBeforeUnmount(() => {
                 v-if="activeIndex === idx && isAutoRunning"
                 :key="cycleKey"
                 class="stage-progress-bar absolute inset-x-1.5 bottom-0 h-[2px] rounded-full"
-                :style="{ backgroundColor: stageTheme.color }"
+                :style="{
+                  backgroundColor: stageTheme.color,
+                  animationDuration: `${cycleDurationMs}ms`,
+                }"
                 aria-hidden="true"
               />
             </button>

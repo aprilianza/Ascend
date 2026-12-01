@@ -176,15 +176,15 @@ function clearPoseTimer() {
 
 function startPoseCycle() {
   clearPoseTimer()
-  if (reducedMotion.value || settings.calmMotion.value) return
+  if (reducedMotion.value) return
+  const intervalMs = settings.calmMotion.value ? 2300 : 1450
   poseTimer = setInterval(() => {
     poseIndex.value = poseIndex.value === 0 ? 1 : 0
-  }, 1450)
+  }, intervalMs)
 }
 
-watch(settings.calmMotion, (calm) => {
-  if (calm) clearPoseTimer()
-  else if (activeMemberId.value) startPoseCycle()
+watch(settings.calmMotion, () => {
+  if (activeMemberId.value) startPoseCycle()
 })
 
 function activateMember(id: string) {
@@ -662,7 +662,7 @@ const scrollCueStyle = computed(() => {
 
 :global(html.ascend-calm-motion) .team-scroll-drop,
 :global(html.ascend-calm-motion) .team-scroll-chevron {
-  animation: none !important;
+  animation-duration: 3.1s !important;
 }
 
 @media (prefers-reduced-motion: reduce) {

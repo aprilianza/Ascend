@@ -253,6 +253,13 @@ onMounted(() => {
   measureScrollProgress()
   smoothProgress.value = reducedMotion.value ? 1 : targetProgress
 
+  requestAnimationFrame(() => {
+    if (unmounted) return
+    measureNodePositions()
+    measureScrollProgress()
+    smoothProgress.value = reducedMotion.value ? 1 : targetProgress
+  })
+
   if (!reducedMotion.value) {
     window.addEventListener('scroll', onScroll, { passive: true })
   }
@@ -363,8 +370,9 @@ onBeforeUnmount(() => {
 
           <!-- Exact dead-center luminous comet head riding the mobile zig-zag curve -->
           <g v-if="mobileCometPt.visible" filter="url(#hiw-zigzag-glow)">
+            <circle :cx="mobileCometPt.x" :cy="mobileCometPt.y" r="12" fill="none" stroke="#00E5A8" stroke-width="1.2" class="hiw-radar-pulse" />
             <circle :cx="mobileCometPt.x" :cy="mobileCometPt.y" r="10" fill="#10B981" fill-opacity="0.28" />
-            <circle :cx="mobileCometPt.x" :cy="mobileCometPt.y" r="5.5" fill="#ECFDF5" stroke="#00E5A8" stroke-width="1.4" />
+            <circle :cx="mobileCometPt.x" :cy="mobileCometPt.y" r="5.5" fill="#ECFDF5" stroke="#00E5A8" stroke-width="1.4" class="hiw-dot-pulse" />
           </g>
         </svg>
 
@@ -535,13 +543,38 @@ onBeforeUnmount(() => {
                   transform: `translateY(${((1 - stepGlow(idx, step.num)) * 10).toFixed(1)}px)`,
                   background: 'linear-gradient(155deg, #1A2230 0%, #131924 100%)',
                   border: stepGlow(idx, step.num) > 0.45
-                    ? '1px solid rgba(148, 163, 184, 0.28)'
+                    ? `1px solid rgba(16, 185, 129, ${(0.18 + stepGlow(idx, step.num) * 0.42).toFixed(3)})`
                     : '1px solid rgba(71, 85, 105, 0.32)',
                   boxShadow: stepGlow(idx, step.num) > 0.45
-                    ? '0 18px 42px rgba(0, 0, 0, 0.44), inset 0 1px 0 rgba(255, 255, 255, 0.08)'
+                    ? `0 18px 46px rgba(0, 0, 0, 0.46), 0 0 ${(stepGlow(idx, step.num) * 26).toFixed(1)}px rgba(16, 185, 129, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.08)`
                     : '0 10px 24px rgba(0, 0, 0, 0.28)',
                 }"
               >
+                <!-- Razor-bright luminous top-edge rim beam synced to scroll glow -->
+                <div
+                  class="pointer-events-none absolute inset-x-0 top-0 h-[2px] transition-all duration-500"
+                  :style="{
+                    opacity: stepGlow(idx, step.num).toFixed(3),
+                    transformOrigin: idx % 2 === 0 ? 'right center' : 'left center',
+                    transform: `scaleX(${stepGlow(idx, step.num).toFixed(3)})`,
+                    background: 'linear-gradient(90deg, rgba(16, 185, 129, 0.12) 0%, #10B981 32%, #A7F3D0 50%, #34D399 72%, rgba(16, 185, 129, 0.12) 100%)',
+                    boxShadow: '0 0 14px 1.5px rgba(0, 229, 168, 0.65)',
+                  }"
+                  aria-hidden="true"
+                />
+
+                <!-- Soft inner directional emerald wash radiating from spine edge -->
+                <div
+                  class="pointer-events-none absolute inset-0 transition-opacity duration-500"
+                  :style="{
+                    opacity: (stepGlow(idx, step.num) * 0.68).toFixed(3),
+                    background: idx % 2 === 0
+                      ? 'radial-gradient(ellipse 68% 72% at 100% 35%, rgba(16, 185, 129, 0.12), transparent 72%)'
+                      : 'radial-gradient(ellipse 68% 72% at 0% 35%, rgba(16, 185, 129, 0.12), transparent 72%)',
+                  }"
+                  aria-hidden="true"
+                />
+
                 <!-- Clean Vertical Emerald Accent Spine Facing the Active Timeline Node (Mobile Zig-Zag & Desktop Center!) -->
                 <div
                   class="pointer-events-none absolute inset-y-4 w-[3px] rounded-full transition-opacity duration-400"
@@ -860,7 +893,7 @@ onBeforeUnmount(() => {
                         <span class="font-mono font-bold text-[#34D399]">~8.4 shops</span>
                       </div>
                       <div class="relative h-2.5 rounded-full bg-white/[0.06] overflow-hidden">
-                        <div class="h-full w-[86%] rounded-full bg-gradient-to-r from-[#14B8A6] via-[#10B981] to-[#00E5A8] shadow-[0_0_12px_rgba(0,229,168,0.6)]" />
+                        <div class="hiw-bar-live h-full w-[86%] rounded-full bg-gradient-to-r from-[#14B8A6] via-[#10B981] to-[#00E5A8] shadow-[0_0_12px_rgba(0,229,168,0.6)]" />
                       </div>
                     </div>
                   </div>
@@ -932,7 +965,7 @@ onBeforeUnmount(() => {
                         </span>
                       </div>
                       <span class="flex items-center gap-1 shrink-0" aria-hidden="true">
-                        <span class="w-10 h-1.5 rounded-full bg-gradient-to-r from-[#14B8A6] to-[#00E5A8]" />
+                        <span class="hiw-bar-live w-10 h-1.5 rounded-full bg-gradient-to-r from-[#14B8A6] to-[#00E5A8]" />
                         <span class="font-mono text-[8.5px] uppercase text-mint">LIFTS</span>
                       </span>
                     </div>
@@ -948,7 +981,7 @@ onBeforeUnmount(() => {
                         </span>
                       </div>
                       <span class="flex items-center gap-1 shrink-0" aria-hidden="true">
-                        <span class="w-7 h-1.5 rounded-full bg-gradient-to-r from-[#14B8A6] to-[#34D399]" />
+                        <span class="hiw-bar-live-delay w-7 h-1.5 rounded-full bg-gradient-to-r from-[#14B8A6] to-[#34D399]" />
                         <span class="font-mono text-[8.5px] uppercase text-[#5EEAD4]">LIFTS</span>
                       </span>
                     </div>
@@ -1052,11 +1085,32 @@ onBeforeUnmount(() => {
 <style scoped>
 @keyframes hiwDashFlow {
   from {
-    stroke-dashoffset: 32;
+    stroke-dashoffset: 30;
   }
   to {
     stroke-dashoffset: 0;
   }
+}
+
+@keyframes hiwBarBreathe {
+  0%, 100% {
+    transform: scaleX(0.92);
+    opacity: 0.85;
+  }
+  50% {
+    transform: scaleX(1);
+    opacity: 1;
+  }
+}
+
+.hiw-bar-live {
+  transform-origin: left center;
+  animation: hiwBarBreathe 2.8s ease-in-out infinite;
+}
+
+.hiw-bar-live-delay {
+  transform-origin: left center;
+  animation: hiwBarBreathe 2.8s ease-in-out 0.7s infinite;
 }
 
 @keyframes hiwRadarPulse {
@@ -1109,7 +1163,9 @@ onBeforeUnmount(() => {
   .hiw-flow-dash,
   .hiw-flow-dash-slow,
   .hiw-radar-pulse,
-  .hiw-dot-pulse {
+  .hiw-dot-pulse,
+  .hiw-bar-live,
+  .hiw-bar-live-delay {
     animation: none;
   }
 }

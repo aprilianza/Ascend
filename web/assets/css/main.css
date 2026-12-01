@@ -1930,14 +1930,14 @@
     transform: translateX(-110%);
     opacity: 0;
   }
-  18% {
-    opacity: 0.75;
+  16% {
+    opacity: 0.78;
   }
-  82% {
-    opacity: 0.75;
+  84% {
+    opacity: 0.78;
   }
   100% {
-    transform: translateX(260%);
+    transform: translateX(480%);
     opacity: 0;
   }
 }
@@ -3156,33 +3156,80 @@ html.ascend-calm-motion .footer-shaft-breathe {
   animation-iteration-count: infinite;
 }
 
+/* Keep core interactive & showcase section animations alive at a gentler tempo under Calm animations */
+html.ascend-calm-motion .stage-progress-bar {
+  animation-duration: 6.2s !important;
+}
+
+html.ascend-calm-motion .sol-orb-breathe {
+  animation-duration: 9.5s !important;
+  opacity: 0.48;
+}
+
+html.ascend-calm-motion .sol-scan-beam {
+  animation-duration: 7.8s !important;
+  opacity: 0.55;
+}
+
+html.ascend-calm-motion .sol-hex-halo {
+  animation-duration: 3.6s !important;
+}
+
+html.ascend-calm-motion .team-hex-spin-cw {
+  animation-duration: 52s !important;
+}
+
+html.ascend-calm-motion .team-hex-spin-ccw {
+  animation-duration: 38s !important;
+}
+
+html.ascend-calm-motion .team-hex-ripple {
+  animation-duration: 5.4s !important;
+  opacity: 0.52;
+}
+
+html.ascend-calm-motion .team-hex-breathe {
+  animation-duration: 5s !important;
+}
+
+html.ascend-calm-motion .team-icon-float-a,
+html.ascend-calm-motion .team-icon-float-b {
+  animation-duration: 6.4s !important;
+}
+
+html.ascend-calm-motion .hiw-comet-head {
+  animation-duration: 2.6s !important;
+}
+
+html.ascend-calm-motion .hiw-spark-a,
+html.ascend-calm-motion .hiw-spark-b,
+html.ascend-calm-motion .hiw-spark-c {
+  animation-duration: 3s !important;
+}
+
+html.ascend-calm-motion .hiw-node-ring {
+  animation-duration: 3.8s !important;
+}
+
+html.ascend-calm-motion .hiw-flow-dash {
+  animation-duration: 3.4s !important;
+}
+
+html.ascend-calm-motion .hiw-flow-dash-slow {
+  animation-duration: 4.4s !important;
+}
+
+html.ascend-calm-motion .hiw-radar-pulse,
+html.ascend-calm-motion .hiw-dot-pulse {
+  animation-duration: 4.4s !important;
+}
+
 html.ascend-calm-motion .open-sign-glow,
 html.ascend-calm-motion .animate-ping,
 html.ascend-calm-motion .animate-pulse,
 html.ascend-calm-motion .hero-astrolabe-cw,
 html.ascend-calm-motion .ascend-bubble-a,
 html.ascend-calm-motion .ascend-bubble-b,
-html.ascend-calm-motion .stage-progress-bar,
-html.ascend-calm-motion .room-slot-open,
-html.ascend-calm-motion .crowd-slot-overflow,
-html.ascend-calm-motion .sol-orb-breathe,
-html.ascend-calm-motion .sol-scan-beam,
-html.ascend-calm-motion .sol-filter-progress,
-html.ascend-calm-motion .team-hex-spin-cw,
-html.ascend-calm-motion .team-hex-spin-ccw,
-html.ascend-calm-motion .team-hex-ripple,
-html.ascend-calm-motion .team-hex-breathe,
-html.ascend-calm-motion .team-icon-float-a,
-html.ascend-calm-motion .team-icon-float-b,
-html.ascend-calm-motion .hiw-comet-head,
-html.ascend-calm-motion .hiw-spark-a,
-html.ascend-calm-motion .hiw-spark-b,
-html.ascend-calm-motion .hiw-spark-c,
-html.ascend-calm-motion .hiw-node-ring,
-html.ascend-calm-motion .hiw-flow-dash,
-html.ascend-calm-motion .hiw-flow-dash-slow,
-html.ascend-calm-motion .hiw-radar-pulse,
-html.ascend-calm-motion .hiw-dot-pulse,
 html.ascend-calm-motion .summit-gpu-aurora-a,
 html.ascend-calm-motion .summit-gpu-aurora-b,
 html.ascend-calm-motion .summit-gpu-aurora-c,
@@ -3192,15 +3239,6 @@ html.ascend-calm-motion .diorama-steam-a,
 html.ascend-calm-motion .diorama-steam-b,
 html.ascend-calm-motion .diorama-pulse {
   animation: none !important;
-}
-
-html.ascend-calm-motion .sol-scan-beam,
-html.ascend-calm-motion .team-hex-ripple,
-html.ascend-calm-motion .hiw-spark-a,
-html.ascend-calm-motion .hiw-spark-b,
-html.ascend-calm-motion .hiw-spark-c,
-html.ascend-calm-motion .hiw-node-ring {
-  opacity: 0 !important;
 }
 
 /* =====================================================================
