@@ -1506,7 +1506,13 @@ function selectArea(feature: AreaFeature | null, fly = true) {
     drawerOpen.value = true
     if (isMobile.value) {
       closeMobileOverlays()
+      clearSheetAnimTimers()
+      mobileSheetClosingToBar.value = false
+      mobileSheetLiveHeightPx.value = null
+      mobileSheetDragging.value = false
+      mobileSheetDragY.value = 0
       mobileSheetState.value = 'peek'
+      nextTick(() => measurePeekHeight())
     }
     if (fly && mapInstance) {
       const center = computeFeatureCentroid(feature)
@@ -1528,6 +1534,11 @@ function selectArea(feature: AreaFeature | null, fly = true) {
     rightTab.value = 'area'
     routeVisible.value = false
     if (isMobile.value) {
+      clearSheetAnimTimers()
+      mobileSheetClosingToBar.value = false
+      mobileSheetLiveHeightPx.value = null
+      mobileSheetDragging.value = false
+      mobileSheetDragY.value = 0
       mobileSheetState.value = 'peek'
     }
   }
@@ -2026,7 +2037,7 @@ function openShortlistTab() {
   drawerOpen.value = true
   if (isMobile.value) {
     closeMobileOverlays('sheet')
-    mobileSheetState.value = 'half'
+    transitionMobileSheetState(mobileSheetState.value === 'full' ? 'full' : 'half')
   }
 }
 
@@ -2035,35 +2046,145 @@ function openAskTab() {
   drawerOpen.value = true
   if (isMobile.value) {
     closeMobileOverlays('sheet')
-    mobileSheetState.value = 'half'
+    transitionMobileSheetState(mobileSheetState.value === 'full' ? 'full' : 'half')
   }
 }
 
-function cycleMobileSheetSize() {
-  if (mobileSheetState.value === 'peek') mobileSheetState.value = 'half'
-  else if (mobileSheetState.value === 'half') mobileSheetState.value = 'full'
-  else mobileSheetState.value = 'peek'
-}
-
-// Native Mobile Sheet Swipe/Scroll Gesture (Swipe Up = Open Full, Swipe Down = Close/Collapse — Zero Extra UI!)
+// Smooth 60fps Mobile Bottom-Sheet Height Animator & Gesture Physics (Strict < 768px UX)
+const mobileSheetSectionRef = ref<HTMLElement | null>(null)
+const mobileSheetLiveHeightPx = ref<number | null>(null)
+const mobileSheetClosingToBar = ref(false)
 const mobileSheetDragY = ref(0)
 const mobileSheetDragging = ref(false)
+const measuredPeekHeightPx = ref(98)
+
 let sheetTouchStartY = 0
 let sheetTouchStartX = 0
 let sheetTouchStartAt = 0
 let sheetTouchAxis: 'x' | 'y' | null = null
 let sheetTouchScrollEl: HTMLElement | null = null
+let sheetTouchStartedFromScroll = false
+let sheetTouchDragBaseH = 98
 let sheetTouchSuppressClick = false
 let sheetWheelAccum = 0
 let sheetWheelTimer: ReturnType<typeof setTimeout> | null = null
+let sheetSettleTimer: ReturnType<typeof setTimeout> | null = null
+let sheetAnimRaf: number | null = null
+let lastSheetInnerScrollAt = 0
+
+function getMobileSheetFullHeight(): number {
+  return Math.max(360, viewportH.value - 100)
+}
+
+function getMobileSheetHalfHeight(): number {
+  return Math.max(280, Math.round(viewportH.value * 0.56))
+}
+
+function measurePeekHeight() {
+  if (mobileSheetState.value !== 'peek' || !selectedFeature.value || !mobileSheetSectionRef.value) return
+  const h = Math.round(mobileSheetSectionRef.value.getBoundingClientRect().height)
+  if (h >= 72 && h <= 180) {
+    measuredPeekHeightPx.value = h
+  }
+}
+
+function clearSheetAnimTimers() {
+  if (sheetSettleTimer) {
+    clearTimeout(sheetSettleTimer)
+    sheetSettleTimer = null
+  }
+  if (sheetAnimRaf !== null) {
+    window.cancelAnimationFrame(sheetAnimRaf)
+    sheetAnimRaf = null
+  }
+}
+
+function transitionMobileSheetState(nextState: 'peek' | 'half' | 'full') {
+  if (!isMobile.value) {
+    mobileSheetState.value = nextState
+    return
+  }
+  clearSheetAnimTimers()
+  measurePeekHeight()
+
+  const fallbackCurrentH =
+    mobileSheetState.value === 'peek' && !selectedFeature.value
+      ? 64
+      : mobileSheetState.value === 'full'
+        ? getMobileSheetFullHeight()
+        : mobileSheetState.value === 'half'
+          ? getMobileSheetHalfHeight()
+          : measuredPeekHeightPx.value
+
+  const currentRenderedH =
+    mobileSheetLiveHeightPx.value
+    ?? (mobileSheetSectionRef.value ? Math.round(mobileSheetSectionRef.value.getBoundingClientRect().height) : fallbackCurrentH)
+
+  mobileSheetDragging.value = false
+  mobileSheetDragY.value = 0
+
+  const collapseToBottomNav = nextState === 'peek' && !selectedFeature.value
+  const targetH =
+    nextState === 'full'
+      ? getMobileSheetFullHeight()
+      : nextState === 'half'
+        ? getMobileSheetHalfHeight()
+        : collapseToBottomNav
+          ? 64
+          : measuredPeekHeightPx.value
+
+  const durationMs = settings.calmMotion.value ? 180 : 380
+
+  mobileSheetLiveHeightPx.value = Math.max(60, Math.round(currentRenderedH))
+
+  if (collapseToBottomNav) {
+    mobileSheetClosingToBar.value = true
+  } else {
+    mobileSheetClosingToBar.value = false
+    mobileSheetState.value = nextState
+  }
+
+  nextTick(() => {
+    mobileSheetSectionRef.value?.getBoundingClientRect()
+    sheetAnimRaf = window.requestAnimationFrame(() => {
+      sheetAnimRaf = null
+      mobileSheetLiveHeightPx.value = Math.round(targetH)
+      sheetSettleTimer = setTimeout(() => {
+        sheetSettleTimer = null
+        mobileSheetClosingToBar.value = false
+        mobileSheetState.value = nextState
+        mobileSheetLiveHeightPx.value = null
+        nextTick(() => measurePeekHeight())
+      }, durationMs)
+    })
+  })
+}
+
+function handleMobileToggleBarClick() {
+  if (sheetTouchSuppressClick) return
+  if (mobileSheetState.value === 'full') {
+    transitionMobileSheetState('peek')
+  } else {
+    // Both 'peek' AND 'half' previews show UP arrow (^) and expand to full detail!
+    if (mobileSheetState.value === 'peek' && selectedFeature.value) {
+      rightTab.value = 'area'
+    }
+    transitionMobileSheetState('full')
+  }
+}
+
+function onMobileSheetInnerScroll() {
+  lastSheetInnerScrollAt = performance.now()
+}
 
 function findScrollableAncestor(target: EventTarget | null, root: HTMLElement | null): HTMLElement | null {
-  let el = target instanceof HTMLElement ? target : null
+  // Check Element (NOT HTMLElement!) so SVG illustrations/icons inside description cards still resolve their scrollable container!
+  let el: Element | null = target instanceof Element ? target : null
   while (el && el !== root) {
     const style = window.getComputedStyle(el)
     const overflowY = style.overflowY
     if ((overflowY === 'auto' || overflowY === 'scroll') && el.scrollHeight > el.clientHeight + 2) {
-      return el
+      return el as HTMLElement
     }
     el = el.parentElement
   }
@@ -2082,51 +2203,91 @@ function onMobileSheetTouchStart(e: TouchEvent) {
   sheetTouchAxis = null
   sheetTouchSuppressClick = false
   sheetTouchScrollEl = findScrollableAncestor(e.target, e.currentTarget as HTMLElement | null)
+  const startScrollTop = sheetTouchScrollEl ? sheetTouchScrollEl.scrollTop : 0
+  // If description body was scrolled down when touch began (e.g. viewing LIMITS / 5-MIN WALK), keep gesture 100% scoped to scrolling
+  sheetTouchStartedFromScroll = Boolean(sheetTouchScrollEl && startScrollTop > 2)
+
+  measurePeekHeight()
+  const fallbackH =
+    mobileSheetState.value === 'full'
+      ? getMobileSheetFullHeight()
+      : mobileSheetState.value === 'half'
+        ? getMobileSheetHalfHeight()
+        : measuredPeekHeightPx.value
+  sheetTouchDragBaseH = mobileSheetSectionRef.value
+    ? Math.round(mobileSheetSectionRef.value.getBoundingClientRect().height)
+    : fallbackH
+
   mobileSheetDragY.value = 0
   mobileSheetDragging.value = false
 }
 
 function onMobileSheetTouchMove(e: TouchEvent) {
   if (!isMobile.value || e.touches.length !== 1 || sheetTouchStartAt === 0) return
+  if (sheetTouchStartedFromScroll) return
+
   const touch = e.touches[0]!
   const dx = touch.clientX - sheetTouchStartX
   const dy = touch.clientY - sheetTouchStartY
 
   if (sheetTouchAxis === null) {
-    if (Math.abs(dx) < 6 && Math.abs(dy) < 6) return
+    if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return
     sheetTouchAxis = Math.abs(dy) >= Math.abs(dx) ? 'y' : 'x'
   }
   if (sheetTouchAxis !== 'y') return
 
   const state = mobileSheetState.value
   const scrollTop = sheetTouchScrollEl ? sheetTouchScrollEl.scrollTop : 0
+  const fromBody = Boolean(sheetTouchScrollEl)
+  const fullH = getMobileSheetFullHeight()
 
   if (state === 'peek') {
+    if (Math.abs(dy) < 12) return
+    clearSheetAnimTimers()
     mobileSheetDragging.value = true
     sheetTouchSuppressClick = true
     if (dy < 0) {
-      mobileSheetDragY.value = Math.max(-135, dy * 0.72)
+      const pull = Math.max(0, -dy - 12)
+      const grown = sheetTouchDragBaseH + pull * 0.85
+      mobileSheetLiveHeightPx.value = Math.round(grown <= fullH ? grown : fullH + (grown - fullH) * 0.2)
     } else {
-      mobileSheetDragY.value = Math.min(84, dy * 0.52)
+      const pullDown = Math.max(0, dy - 16)
+      mobileSheetDragY.value = Math.min(54, pullDown * 0.42)
     }
     if (e.cancelable) e.preventDefault()
     return
   }
 
-  // Expanded ('full' or 'half'): allow swipe-down collapse from header OR when scrolled to top of body
-  if (dy > 0 && (!sheetTouchScrollEl || scrollTop <= 1)) {
+  // Pull DOWN from non-scrollable header/handle OR (only with generous deadzone + resistance) at very top of body (scrollTop === 0)
+  if (dy > 0 && (!fromBody || scrollTop <= 1)) {
+    const deadzone = fromBody ? 28 : 16
+    if (dy <= deadzone) return
+
+    clearSheetAnimTimers()
     mobileSheetDragging.value = true
     sheetTouchSuppressClick = true
-    mobileSheetDragY.value = Math.min(240, dy * 0.82)
+    const activePull = dy - deadzone
+    const resist = fromBody ? 0.52 : 0.72
+    const minFloor = selectedFeature.value ? measuredPeekHeightPx.value : 64
+    mobileSheetLiveHeightPx.value = Math.round(Math.max(minFloor, sheetTouchDragBaseH - activePull * resist))
     if (e.cancelable) e.preventDefault()
     return
   }
 
-  // Allow swipe-up from 'half' header to 'full'
-  if (state === 'half' && dy < 0 && !sheetTouchScrollEl) {
+  // Pull UP in 'half' state (from header, toggle bar, or at bottom of content) expands smoothly toward 'full'
+  const atBodyBottom = sheetTouchScrollEl
+    ? sheetTouchScrollEl.scrollTop + sheetTouchScrollEl.clientHeight >= sheetTouchScrollEl.scrollHeight - 2
+    : true
+  if (state === 'half' && dy < 0 && (!fromBody || atBodyBottom)) {
+    const deadzone = 14
+    if (-dy <= deadzone) return
+
+    clearSheetAnimTimers()
     mobileSheetDragging.value = true
     sheetTouchSuppressClick = true
-    mobileSheetDragY.value = Math.max(-135, dy * 0.72)
+    const activePull = -dy - deadzone
+    const grown = sheetTouchDragBaseH + activePull * 0.85
+    mobileSheetLiveHeightPx.value = Math.round(grown <= fullH ? grown : fullH + (grown - fullH) * 0.2)
     if (e.cancelable) e.preventDefault()
   }
 }
@@ -2134,55 +2295,84 @@ function onMobileSheetTouchMove(e: TouchEvent) {
 function onMobileSheetTouchEnd(e: TouchEvent) {
   if (!isMobile.value || sheetTouchStartAt === 0) return
   const changed = e.changedTouches[0]
-  const dy = changed ? changed.clientY - sheetTouchStartY : mobileSheetDragY.value
+  const dy = changed ? changed.clientY - sheetTouchStartY : 0
   const dt = Math.max(16, performance.now() - sheetTouchStartAt)
   const velocity = dy / dt
   const wasDragging = mobileSheetDragging.value
+  const fromBody = Boolean(sheetTouchScrollEl)
+  const startedInScroll = sheetTouchStartedFromScroll
   const state = mobileSheetState.value
 
   sheetTouchStartAt = 0
   sheetTouchAxis = null
   sheetTouchScrollEl = null
-  mobileSheetDragging.value = false
-  mobileSheetDragY.value = 0
+  sheetTouchStartedFromScroll = false
 
-  if (!wasDragging) return
+  if (!wasDragging || startedInScroll) {
+    mobileSheetDragging.value = false
+    mobileSheetDragY.value = 0
+    return
+  }
 
   if (state === 'peek') {
-    if (dy < -30 || (velocity < -0.3 && dy < -14)) {
+    if (dy < -42 || (velocity < -0.36 && dy < -20)) {
       if (selectedFeature.value) {
-        openMobileAreaSheet('full')
+        rightTab.value = 'area'
+        transitionMobileSheetState('full')
+      } else {
+        transitionMobileSheetState('peek')
       }
-    } else if (dy > 58 || (velocity > 0.48 && dy > 28)) {
+    } else if (dy > 86 || (velocity > 0.72 && dy > 54)) {
       if (selectedFeature.value) {
         selectArea(null, false)
       }
+    } else {
+      // Gentle tug springs cleanly back to peek!
+      transitionMobileSheetState('peek')
     }
   } else if (state === 'full') {
-    if (dy > 46 || (velocity > 0.34 && dy > 18)) {
-      mobileSheetState.value = 'peek'
+    const collapsePullThreshold = fromBody ? 140 : 108
+    const collapseFlickMin = fromBody ? 96 : 64
+    const collapseVelocity = fromBody ? 0.85 : 0.68
+    if (dy > collapsePullThreshold || (velocity > collapseVelocity && dy > collapseFlickMin)) {
+      transitionMobileSheetState('peek')
+    } else {
+      // Small downward pull ("tarik dikit") stays expanded and glides smoothly back to 'full'!
+      transitionMobileSheetState('full')
     }
   } else if (state === 'half') {
-    if (dy < -36 || (velocity < -0.32 && dy < -16)) {
-      mobileSheetState.value = 'full'
-    } else if (dy > 42 || (velocity > 0.34 && dy > 16)) {
-      mobileSheetState.value = 'peek'
+    const collapsePullThreshold = fromBody ? 124 : 96
+    const collapseFlickMin = fromBody ? 84 : 58
+    const collapseVelocity = fromBody ? 0.8 : 0.64
+    if (dy < -46 || (velocity < -0.38 && dy < -24)) {
+      transitionMobileSheetState('full')
+    } else if (dy > collapsePullThreshold || (velocity > collapseVelocity && dy > collapseFlickMin)) {
+      transitionMobileSheetState('peek')
+    } else {
+      transitionMobileSheetState('half')
     }
   }
 
   if (sheetTouchSuppressClick) {
     setTimeout(() => {
       sheetTouchSuppressClick = false
-    }, 120)
+    }, 140)
   }
 }
 
 function onMobileSheetTouchCancel() {
+  const state = mobileSheetState.value
+  const wasDragging = mobileSheetDragging.value
   sheetTouchStartAt = 0
   sheetTouchAxis = null
   sheetTouchScrollEl = null
-  mobileSheetDragging.value = false
-  mobileSheetDragY.value = 0
+  sheetTouchStartedFromScroll = false
+  if (wasDragging) {
+    transitionMobileSheetState(state)
+  } else {
+    mobileSheetDragging.value = false
+    mobileSheetDragY.value = 0
+  }
 }
 
 function onMobileSheetWheel(e: WheelEvent) {
@@ -2194,24 +2384,51 @@ function onMobileSheetWheel(e: WheelEvent) {
   if (sheetWheelTimer) clearTimeout(sheetWheelTimer)
   sheetWheelTimer = setTimeout(() => {
     sheetWheelAccum = 0
-  }, 180)
+  }, 240)
 
-  // On Peek Card: scrolling down (natural scroll-to-reveal-more) opens full description
+  // On Peek Card: scrolling down reveals more -> smoothly expands to 'full'
   if (state === 'peek' && selectedFeature.value) {
     sheetWheelAccum += e.deltaY
-    if (sheetWheelAccum > 38) {
+    if (sheetWheelAccum > 64) {
       sheetWheelAccum = 0
-      openMobileAreaSheet('full')
+      rightTab.value = 'area'
+      transitionMobileSheetState('full')
     }
     return
   }
 
-  // On Expanded Sheet at very top (scrollTop <= 0): scrolling up past top edge closes to Peek Card
-  if ((state === 'full' || state === 'half') && (!scrollEl || scrollEl.scrollTop <= 0) && e.deltaY < 0) {
-    sheetWheelAccum += e.deltaY
-    if (sheetWheelAccum < -52) {
+  // When inside a scrollable container (e.g. description body or shortlist cards):
+  // NEVER close while content can scroll OR right after an active inner scroll!
+  if (scrollEl) {
+    if (scrollEl.scrollTop > 1 || e.deltaY > 0 || performance.now() - lastSheetInnerScrollAt < 380) {
       sheetWheelAccum = 0
-      mobileSheetState.value = 'peek'
+      return
+    }
+    if (e.deltaY < 0) {
+      sheetWheelAccum += e.deltaY
+      if (sheetWheelAccum < -220) {
+        sheetWheelAccum = 0
+        transitionMobileSheetState('peek')
+      }
+    }
+    return
+  }
+
+  // On header / top toggle bar: wheel up/down expands/closes cleanly
+  if (state === 'half' && e.deltaY > 0) {
+    sheetWheelAccum += e.deltaY
+    if (sheetWheelAccum > 70) {
+      sheetWheelAccum = 0
+      transitionMobileSheetState('full')
+    }
+    return
+  }
+
+  if ((state === 'full' || state === 'half') && e.deltaY < 0) {
+    sheetWheelAccum += e.deltaY
+    if (sheetWheelAccum < -120) {
+      sheetWheelAccum = 0
+      transitionMobileSheetState('peek')
     }
   } else {
     sheetWheelAccum = 0
@@ -2869,8 +3086,8 @@ function handleKeydown(e: KeyboardEvent) {
       goodToKnowOpen.value = false
       return
     }
-    if (isMobile.value && mobileSheetState.value !== 'peek') {
-      mobileSheetState.value = 'peek'
+    if (isMobile.value && (mobileSheetState.value !== 'peek' || mobileSheetClosingToBar.value)) {
+      transitionMobileSheetState('peek')
       return
     }
     if (!infoOpen.value && selectedFeature.value) {
@@ -2908,7 +3125,12 @@ function closeMobileOverlays(except?: 'search' | 'menu' | 'picker' | 'sheet' | '
   if (except !== 'picker') mobilePicker.value = null
   if (except !== 'about') infoOpen.value = false
   if (except !== 'settings') settingsOpen.value = false
-  if (except !== 'sheet' && mobileSheetState.value !== 'peek') {
+  if (except !== 'sheet' && (mobileSheetState.value !== 'peek' || mobileSheetClosingToBar.value)) {
+    clearSheetAnimTimers()
+    mobileSheetClosingToBar.value = false
+    mobileSheetLiveHeightPx.value = null
+    mobileSheetDragging.value = false
+    mobileSheetDragY.value = 0
     mobileSheetState.value = 'peek'
   }
 }
@@ -2934,7 +3156,7 @@ function toggleMobileNavMenu() {
 function openMobileAreaSheet(state: 'half' | 'full' = 'half') {
   closeMobileOverlays('sheet')
   rightTab.value = 'area'
-  mobileSheetState.value = state
+  transitionMobileSheetState(state)
 }
 
 function openAboutModal(tab: InfoModalTab = 'labels') {
@@ -2987,6 +3209,7 @@ onBeforeUnmount(() => {
   window.removeEventListener('keydown', handleKeydown)
   window.removeEventListener('click', handleDocumentClick)
   removeRentPins()
+  clearSheetAnimTimers()
   if (locationBannerTimer) clearTimeout(locationBannerTimer)
   if (locateGuardTimer) clearTimeout(locateGuardTimer)
   if (sheetWheelTimer) clearTimeout(sheetWheelTimer)
@@ -4639,7 +4862,7 @@ const hoverTooltipStyle = computed(() => {
     <template v-if="!loading && !error">
       <!-- M-MAP-1B: Fixed-In-Place Filter Pills Row (All Areas | Market Room — NEVER shifts/moves when Hamburger opens!) -->
       <div
-        v-if="!mobileSearchOpen && mobileSheetState === 'peek'"
+        v-if="!mobileSearchOpen && mobileSheetState === 'peek' && !mobileSheetClosingToBar"
         class="md:hidden fixed inset-x-3 z-40 pointer-events-none"
         style="top: calc(max(10px, env(safe-area-inset-top)) + 56px);"
       >
@@ -5060,7 +5283,7 @@ const hoverTooltipStyle = computed(() => {
 
       <!-- M-MAP-2: Mobile Selected ~500m Counting Ring Indicator (Stacked cleanly above Left Legend pill & wide top Up bar) -->
       <div
-        v-if="selectedFeature && mobileSheetState === 'peek' && !mobileSearchOpen && !mobilePicker && !mobileNavMenuOpen"
+        v-if="selectedFeature && mobileSheetState === 'peek' && !mobileSheetDragging && mobileSheetLiveHeightPx === null && !mobileSheetClosingToBar && !mobileSearchOpen && !mobilePicker && !mobileNavMenuOpen"
         class="md:hidden pointer-events-none fixed left-3 right-[60px] bottom-[180px] z-20 flex items-center"
       >
         <div class="inline-flex items-center gap-2 max-w-full px-3 py-1.5 rounded-full bg-[#10151E]/95 backdrop-blur-md border border-white/15 shadow-[0_2px_10px_rgba(0,0,0,0.2)]">
@@ -5073,7 +5296,7 @@ const hoverTooltipStyle = computed(() => {
 
       <!-- M-MAP-2B: Floating Bottom-Left Visual Map Legend Trigger (Always on left above bottom bar / wide top Up bar!) -->
       <div
-        v-if="mobileSheetState === 'peek' && !mobileSearchOpen && !mobilePicker && !mobileNavMenuOpen"
+        v-if="mobileSheetState === 'peek' && !mobileSheetDragging && mobileSheetLiveHeightPx === null && !mobileSheetClosingToBar && !mobileSearchOpen && !mobilePicker && !mobileNavMenuOpen"
         class="md:hidden fixed left-3 z-20 transition-all duration-300"
         :class="selectedFeature ? 'bottom-[138px]' : 'bottom-[74px]'"
       >
@@ -5105,7 +5328,7 @@ const hoverTooltipStyle = computed(() => {
 
       <!-- M-MAP-3: Mobile Right-Edge Vertical Control Rail (+ | - | 3D | GPS | Reset | Map Style Swatch | RENT) -->
       <div
-        v-if="mobileSheetState !== 'full' && !mobileSearchOpen && !mobilePicker && !mobileNavMenuOpen"
+        v-if="mobileSheetState !== 'full' && !mobileSheetDragging && mobileSheetLiveHeightPx === null && !mobileSheetClosingToBar && !mobileSearchOpen && !mobilePicker && !mobileNavMenuOpen"
         class="md:hidden fixed right-3 z-20 flex items-end gap-2 transition-all duration-300"
         :class="
           mobileSheetState === 'half'
@@ -5239,7 +5462,7 @@ const hoverTooltipStyle = computed(() => {
 
       <!-- M-MAP-4A: Rounded Desktop-Mirrored Mobile Bottom Bar (AREA | SHORTLIST 0/10 | ASK ASCEND SOON, Soft Shadow) -->
       <nav
-        v-if="mobileSheetState === 'peek' && !selectedFeature"
+        v-if="mobileSheetState === 'peek' && !selectedFeature && !mobileSheetClosingToBar"
         aria-label="Mobile map navigation"
         class="md:hidden fixed inset-x-0 bottom-0 z-30 rounded-t-[24px] bg-[#10151E]/95 backdrop-blur-xl border-t border-white/15 shadow-[0_-6px_20px_rgba(0,0,0,0.22)]"
         style="padding-bottom: max(12px, env(safe-area-inset-bottom));"
@@ -5280,57 +5503,62 @@ const hoverTooltipStyle = computed(() => {
         </div>
       </nav>
 
-      <!-- M-MAP-4B: Native Mobile Bottom Sheet (Swipe Up = Open, Swipe Down = Close + Wide Contrasting Top Bar) -->
+      <!-- M-MAP-4B: Native Mobile Bottom Sheet (Smooth Native Height Glide + Tolerant Deadzone + Correct Half/Full Arrows!) -->
       <section
         v-else
+        ref="mobileSheetSectionRef"
         aria-label="Mobile area inspector and shortlist"
         class="md:hidden fixed inset-x-0 bottom-0 z-30 flex flex-col rounded-t-[24px] bg-[#10151E]/95 backdrop-blur-xl border-t border-white/15 shadow-[0_-6px_20px_rgba(0,0,0,0.22)] select-text overflow-visible"
         :class="[
-          mobileSheetDragging ? 'transition-none' : 'transition-[height,transform] duration-300 ease-signal',
-          mobileSheetState === 'full'
-            ? 'h-[calc(100svh-100px)]'
-            : mobileSheetState === 'half'
-              ? 'h-[56svh]'
-              : 'h-auto',
+          mobileSheetDragging || settings.calmMotion.value
+            ? 'transition-none'
+            : 'transition-[height,transform] duration-[380ms] ease-[cubic-bezier(0.22,1,0.36,1)]',
+          mobileSheetLiveHeightPx === null
+            ? (
+              mobileSheetState === 'full'
+                ? 'h-[calc(100svh-100px)]'
+                : mobileSheetState === 'half'
+                  ? 'h-[56svh]'
+                  : 'h-auto'
+            )
+            : '',
         ]"
-        :style="mobileSheetDragY !== 0 ? { transform: `translate3d(0, ${mobileSheetDragY.toFixed(1)}px, 0)` } : undefined"
+        :style="{
+          ...(mobileSheetLiveHeightPx !== null ? { height: `${mobileSheetLiveHeightPx}px` } : {}),
+          ...(mobileSheetDragY !== 0 ? { transform: `translate3d(0, ${mobileSheetDragY.toFixed(1)}px, 0)` } : {}),
+        }"
+        @scroll.capture.passive="onMobileSheetInnerScroll"
         @touchstart.passive="onMobileSheetTouchStart"
         @touchmove="onMobileSheetTouchMove"
         @touchend="onMobileSheetTouchEnd"
         @touchcancel="onMobileSheetTouchCancel"
         @wheel.passive="onMobileSheetWheel"
       >
-        <!-- Wide Contrasting Top-Edge Expand (^) / Collapse (v) Bar Spanning Across the Description Card -->
+        <!-- Wide Contrasting Top-Edge Expand (^) / Collapse (v) Bar: UP in Peek & Half, DOWN only when Full! -->
         <button
           type="button"
           :aria-label="
-            mobileSheetState === 'peek'
-              ? settings.t('Open full area details', 'Buka detail area lengkap')
-              : settings.t('Collapse to map preview', 'Ciutkan ke pratinjau peta')
+            mobileSheetState === 'full'
+              ? settings.t('Collapse to map preview', 'Ciutkan ke pratinjau peta')
+              : settings.t('Open full area details', 'Buka detail panel lengkap')
           "
           :title="
-            mobileSheetState === 'peek'
-              ? settings.t('Expand details', 'Buka detail')
-              : settings.t('Collapse panel', 'Ciutkan panel')
+            mobileSheetState === 'full'
+              ? settings.t('Collapse panel', 'Ciutkan panel')
+              : settings.t('Expand panel', 'Perluas panel')
           "
           class="mobile-sheet-toggle-bar touch-none absolute -top-[27px] left-5 right-5 h-[28px] rounded-t-2xl backdrop-blur-xl border-t border-x flex items-center justify-center transition-colors cursor-pointer z-10"
-          @click="
-            !sheetTouchSuppressClick && (
-              mobileSheetState === 'peek'
-                ? openMobileAreaSheet('full')
-                : (mobileSheetState = 'peek')
-            )
-          "
+          @click="handleMobileToggleBarClick"
         >
-          <ChevronUp v-if="mobileSheetState === 'peek'" class="w-4 h-4" :stroke-width="2.6" />
-          <ChevronDown v-else class="w-4 h-4" :stroke-width="2.6" />
+          <ChevronDown v-if="mobileSheetState === 'full'" class="w-4 h-4" :stroke-width="2.6" />
+          <ChevronUp v-else class="w-4 h-4" :stroke-width="2.6" />
         </button>
 
         <!-- Inner Rounded Clip Shell (Preserves rounded-t-[24px] clipping while allowing top tab above) -->
         <div class="flex-1 min-h-0 flex flex-col rounded-t-[24px] overflow-hidden">
           <!-- SELECTED PEEK CARD: Clean Highlight Bar With Right Exit (x) Button + Swipe-Up Gesture -->
           <div
-            v-if="mobileSheetState === 'peek' && selectedFeature"
+            v-if="mobileSheetState === 'peek' && selectedFeature && !mobileSheetClosingToBar"
             class="px-4 pt-3.5 touch-none"
             style="padding-bottom: max(14px, env(safe-area-inset-bottom));"
           >
@@ -5392,7 +5620,7 @@ const hoverTooltipStyle = computed(() => {
                 :routes-by-mode="routesByMode"
                 :mobile-guided="true"
                 @back="selectArea(null, false)"
-                @collapse="mobileSheetState = 'peek'"
+                @collapse="transitionMobileSheetState('peek')"
                 @toggle-shortlist="handleToggleShortlist"
                 @open-ask="openAskTab"
                 @request-location="locateUserPosition(true)"
@@ -5460,7 +5688,7 @@ const hoverTooltipStyle = computed(() => {
                 type="button"
                 aria-label="Minimize sheet to map"
                 class="w-8 h-8 rounded-full bg-white/[0.06] border border-white/10 flex items-center justify-center text-ink-secondary cursor-pointer shrink-0"
-                @click="mobileSheetState = 'peek'"
+                @click="transitionMobileSheetState('peek')"
               >
                 <X class="w-4 h-4" />
               </button>
@@ -5470,7 +5698,7 @@ const hoverTooltipStyle = computed(() => {
           <div class="flex-1 min-h-0 flex flex-col overflow-hidden" style="padding-bottom: env(safe-area-inset-bottom);">
             <div
               v-if="rightTab === 'area'"
-              class="flex-1 overflow-y-auto px-5 py-5 space-y-5"
+              class="flex-1 overflow-y-auto overscroll-y-contain px-5 py-5 space-y-5"
             >
               <div class="text-center space-y-2 pt-2">
                 <h2 class="font-editorial font-semibold text-[22px] text-ink-primary">
@@ -5531,7 +5759,7 @@ const hoverTooltipStyle = computed(() => {
 
             <div
               v-else
-              class="flex-1 overflow-y-auto px-5 py-5 space-y-4"
+              class="flex-1 overflow-y-auto overscroll-y-contain px-5 py-5 space-y-4"
             >
               <div class="rounded-2xl bg-white/[0.025] border border-dashed border-[#334155]/90 p-4 space-y-3">
                 <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded bg-signal-amber/15 border border-signal-amber/40 font-mono text-[9.5px] font-bold uppercase tracking-[0.1em] text-signal-amber">

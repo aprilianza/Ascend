@@ -1388,5 +1388,12 @@ onBeforeUnmount(() => {
         radial-gradient(ellipse 88% 78% at 50% 48%, transparent 48%, rgba(4, 10, 12, 0.8) 100%),
         linear-gradient(180deg, rgba(4, 10, 12, 0.54) 0%, transparent 18%, transparent 82%, rgba(11, 13, 17, 0.94) 100%);"
     />
+
+    <!-- Mobile-only deep bottom blend so Hero melts into the Scroll cue & Story black buffer with zero visible line -->
+    <div
+      class="md:hidden pointer-events-none absolute inset-x-0 bottom-0 h-32"
+      style="background: linear-gradient(180deg, transparent 0%, rgba(5, 11, 14, 0.54) 44%, rgba(2, 5, 7, 0.94) 80%, #020406 100%);"
+      aria-hidden="true"
+    />
   </div>
 </template>

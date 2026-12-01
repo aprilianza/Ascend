@@ -40,12 +40,11 @@ onBeforeUnmount(() => {
 <template>
   <!-- Borderless Seamless 8-Station Enlarged 3D-Hex Interactive Strip (Desktop md+) + Scroll Cue Underneath -->
   <section
-    class="relative w-full overflow-hidden select-none pt-1 md:pt-3 pb-7 md:pb-9"
-    style="background: linear-gradient(180deg, #070C10 0%, #060A0E 58%, #020406 100%);"
+    class="home-marquee-section relative w-full overflow-hidden select-none pt-1 md:pt-3 pb-7 md:pb-9"
     aria-label="Interactive Nusantara small business models on hexagonal areas"
   >
     <div
-      class="pointer-events-none absolute inset-x-0 top-4 h-28 opacity-40"
+      class="hidden md:block pointer-events-none absolute inset-x-0 top-4 h-28 opacity-40"
       style="background: radial-gradient(ellipse 68% 85% at 50% 55%, rgba(16, 185, 129, 0.12), transparent 74%);"
       aria-hidden="true"
     />
@@ -129,3 +128,15 @@ onBeforeUnmount(() => {
     </div>
   </section>
 </template>
+
+<style scoped>
+.home-marquee-section {
+  background: linear-gradient(180deg, #070C10 0%, #060A0E 58%, #020406 100%);
+}
+
+@media (max-width: 767px) {
+  .home-marquee-section {
+    background: #020406;
+  }
+}
+</style>

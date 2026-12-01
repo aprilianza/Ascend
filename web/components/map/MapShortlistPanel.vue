@@ -104,7 +104,7 @@ onBeforeUnmount(() => {
     </div>
 
     <!-- Scrollable Saved List (Entire Card Clickable Except Remove!) or Empty State -->
-    <div class="flex-1 overflow-y-auto px-5 py-4 space-y-3">
+    <div class="flex-1 overflow-y-auto overscroll-y-contain px-5 py-4 space-y-3">
       <template v-if="items.length > 0">
         <div
           v-for="item in items"

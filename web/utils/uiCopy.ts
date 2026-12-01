@@ -89,9 +89,9 @@ export const HOME_COPY = {
     eyebrow: 'SELAMAT DATANG · NUSANTARA BUSINESS MAP',
     wordmark: 'ASCEND',
     wordmarkHoverNote: 'START SMALL · BUILD STEP BY STEP · REACH THE SUMMIT',
-    headlineLine1: 'Find the room your first shop can',
-    headlineLine2Prefix: 'still',
-    headlineLine2Accent: 'fill.',
+    headlineLine1: 'Find your place',
+    headlineLine2Prefix: 'to',
+    headlineLine2Accent: 'grow.',
     subtitle:
       'Find where your first shop still has room, from a count of shops against what local demand typically supports, not a busy-street hunch.',
     businessCoffee: 'Coffee shop',

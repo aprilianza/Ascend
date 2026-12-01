@@ -276,9 +276,10 @@ function drawPortal(p: number) {
   }
 
   // Soft top feather into Blindspots dark fade (#060A0F)
-  const topFeatherH = Math.min(115, cssH * 0.14)
+  const topFeatherH = isMobile.value ? Math.min(185, cssH * 0.24) : Math.min(115, cssH * 0.14)
   const topFeather = ctx.createLinearGradient(0, 0, 0, topFeatherH)
   topFeather.addColorStop(0, `rgb(${rBg}, ${gBg}, ${bBg})`)
+  topFeather.addColorStop(0.45, `rgba(${rBg}, ${gBg}, ${bBg}, 0.56)`)
   topFeather.addColorStop(1, `rgba(${rBg}, ${gBg}, ${bBg}, 0)`)
   ctx.fillStyle = topFeather
   ctx.fillRect(0, 0, cssW, topFeatherH)
@@ -461,6 +462,13 @@ onBeforeUnmount(() => {
       <canvas
         ref="canvasRef"
         class="block w-full h-full"
+        aria-hidden="true"
+      />
+
+      <!-- Mobile-only soft top entrance shadow veil so Counting Layers melts cleanly below Blindspots -->
+      <div
+        class="md:hidden pointer-events-none absolute inset-x-0 top-0 h-28 z-[1]"
+        style="background: linear-gradient(180deg, #060A0F 0%, rgba(6, 10, 15, 0.7) 44%, transparent 100%);"
         aria-hidden="true"
       />
 

@@ -36,6 +36,7 @@ let lastDrawnScale = -1
 let lastDrawnW = 0
 let lastDrawnH = 0
 let unmounted = false
+let frameLayerCanvas: HTMLCanvasElement | null = null
 
 const frames: Array<HTMLImageElement | null> = Array.from({ length: TOTAL_FRAMES }, () => null)
 const loadedFlags: boolean[] = Array.from({ length: TOTAL_FRAMES }, () => false)
@@ -232,24 +233,48 @@ function drawCanvas(force = false) {
     ctx.fillStyle = ambientVeil
     ctx.fillRect(0, 0, pixelW, pixelH)
 
-    // Pass 2: Crisp central panorama frame right on top
-    ctx.drawImage(img, dx, dy, drawW, drawH)
-
-    // Pass 3: Symmetrical silky feather-dissolve on BOTH top (red area -> matches bottom yellow area!) & bottom edges
-    // Completely erases any horizontal boundary line at y = dy and y = dy + drawH at EVERY phone size!
-    const botY = dy + drawH
-    if (dy > -24 * dpr) {
-      const topClearY = Math.min(pixelH * 0.48, Math.max(dy + drawH * 0.24, dy + 64 * dpr))
-      const topFeather = ctx.createLinearGradient(0, 0, 0, topClearY)
-      const seamStop = clamp((dy + 2 * dpr) / Math.max(1, topClearY), 0.15, 0.78)
-      topFeather.addColorStop(0, 'rgba(3, 11, 14, 0.92)')
-      topFeather.addColorStop(Math.max(0.05, seamStop - 0.14), 'rgba(4, 15, 18, 0.86)')
-      topFeather.addColorStop(seamStop, 'rgba(5, 18, 21, 0.74)')
-      topFeather.addColorStop(Math.min(0.95, seamStop + 0.18), 'rgba(5, 18, 21, 0.28)')
-      topFeather.addColorStop(1, 'rgba(5, 18, 21, 0)')
-      ctx.fillStyle = topFeather
-      ctx.fillRect(0, 0, pixelW, topClearY + 2)
+    // Pass 2: Composite crisp central panorama frame with alpha-feathered TOP edge
+    // so the top border at y = dy melts seamlessly into the blurred sky with zero horizontal seam line.
+    // Bottom edge remains 100% untouched as requested.
+    if (!frameLayerCanvas) {
+      frameLayerCanvas = document.createElement('canvas')
     }
+    if (frameLayerCanvas.width !== pixelW || frameLayerCanvas.height !== pixelH) {
+      frameLayerCanvas.width = pixelW
+      frameLayerCanvas.height = pixelH
+    }
+    const fCtx = frameLayerCanvas.getContext('2d')
+    if (fCtx) {
+      fCtx.clearRect(0, 0, pixelW, pixelH)
+      fCtx.globalCompositeOperation = 'source-over'
+      fCtx.drawImage(img, dx, dy, drawW, drawH)
+
+      const featherSpan = Math.max(88 * dpr, drawH * 0.28)
+      const maskGrad = fCtx.createLinearGradient(0, dy, 0, dy + featherSpan)
+      maskGrad.addColorStop(0, 'rgba(0, 0, 0, 0)')
+      maskGrad.addColorStop(0.22, 'rgba(0, 0, 0, 0.18)')
+      maskGrad.addColorStop(0.52, 'rgba(0, 0, 0, 0.58)')
+      maskGrad.addColorStop(0.82, 'rgba(0, 0, 0, 0.90)')
+      maskGrad.addColorStop(1, 'rgba(0, 0, 0, 1)')
+      fCtx.globalCompositeOperation = 'destination-in'
+      fCtx.fillStyle = maskGrad
+      fCtx.fillRect(0, 0, pixelW, pixelH)
+      fCtx.globalCompositeOperation = 'source-over'
+      ctx.drawImage(frameLayerCanvas, 0, 0)
+    } else {
+      ctx.drawImage(img, dx, dy, drawW, drawH)
+    }
+
+    // Pass 3: Soft top sky entrance vignette blending seamlessly into #020406 (bottom unchanged!)
+    const botY = dy + drawH
+    const topClearY = Math.min(pixelH * 0.48, Math.max(dy + drawH * 0.24, 96 * dpr))
+    const topFeather = ctx.createLinearGradient(0, 0, 0, topClearY)
+    topFeather.addColorStop(0, 'rgba(2, 4, 6, 0.98)')
+    topFeather.addColorStop(0.32, 'rgba(3, 10, 12, 0.72)')
+    topFeather.addColorStop(0.68, 'rgba(4, 15, 18, 0.26)')
+    topFeather.addColorStop(1, 'rgba(4, 15, 18, 0)')
+    ctx.fillStyle = topFeather
+    ctx.fillRect(0, 0, pixelW, topClearY + 2)
 
     if (botY < pixelH + 24 * dpr) {
       const botStartY = Math.max(pixelH * 0.54, Math.min(botY - drawH * 0.18, botY - 48 * dpr))
@@ -271,7 +296,7 @@ function drawCanvas(force = false) {
     const topEdge = Math.max(0, dy)
     const topFadeH = Math.max(24 * dpr, drawH * 0.12)
     const topGrad = ctx.createLinearGradient(0, topEdge, 0, topEdge + topFadeH)
-    topGrad.addColorStop(0, 'rgba(2, 4, 6, 0.96)')
+    topGrad.addColorStop(0, 'rgba(2, 4, 6, 1)')
     topGrad.addColorStop(0.55, 'rgba(2, 4, 6, 0.34)')
     topGrad.addColorStop(1, 'rgba(2, 4, 6, 0)')
     ctx.fillStyle = topGrad
@@ -457,6 +482,7 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   unmounted = true
+  frameLayerCanvas = null
   window.removeEventListener('scroll', onScroll)
   if (rafId) window.cancelAnimationFrame(rafId)
   intersectionObserver?.disconnect()
@@ -502,7 +528,7 @@ onBeforeUnmount(() => {
         <div
           class="md:hidden pointer-events-none absolute inset-0"
           style="background:
-            linear-gradient(180deg, rgba(2, 8, 10, 0.38) 0%, transparent 14%, transparent 82%, rgba(2, 8, 10, 0.52) 100%);"
+            linear-gradient(180deg, rgba(2, 4, 6, 0.92) 0%, rgba(2, 8, 10, 0.36) 8%, transparent 18%, transparent 82%, rgba(2, 8, 10, 0.52) 100%);"
           aria-hidden="true"
         />
       </div>

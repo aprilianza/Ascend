@@ -396,7 +396,21 @@ onMounted(() => {
   }
 
   window.addEventListener('resize', syncMobileSensorLifecycle, { passive: true })
+  window.addEventListener('keydown', handlePickerEscape)
   syncMobileSensorLifecycle()
+})
+
+function handlePickerEscape(e: KeyboardEvent) {
+  if (e.key === 'Escape' && mobilePickerSide.value) {
+    mobilePickerSide.value = null
+  }
+}
+
+watch(mobilePickerSide, (side) => {
+  if (side) {
+    eateryTipVisible.value = false
+    chatTipVisible.value = false
+  }
 })
 
 onBeforeUnmount(() => {
@@ -406,6 +420,7 @@ onBeforeUnmount(() => {
   if (sensorRafId !== null) window.cancelAnimationFrame(sensorRafId)
   sensorIntersectionObs?.disconnect()
   window.removeEventListener('resize', syncMobileSensorLifecycle)
+  window.removeEventListener('keydown', handlePickerEscape)
 })
 
 const totalAreasFormatted = computed(() => {
@@ -852,97 +867,100 @@ const totalAreasFormatted = computed(() => {
             </button>
           </div>
 
-          <!-- Tap Hint When Picker Closed -->
-          <p
-            v-if="!mobilePickerSide"
-            class="font-mono text-[9px] uppercase tracking-[0.14em] text-[#7A989E]"
-          >
+          <!-- Persistent Tap Hint (0px vertical shift when floating selector opens) -->
+          <p class="font-mono text-[9px] uppercase tracking-[0.14em] text-[#7A989E]">
             {{ settings.t('Tap either box to choose a business model', 'Ketuk salah satu kotak untuk pilih model usaha') }}
           </p>
 
-          <!-- Click-to-Open Scrollable 8-Station Selector Box -->
+          <!-- Floating Popup Overlay 8-Station Selector Box (Zero Hero background expansion!) -->
           <Transition
-            enter-active-class="transition duration-220 ease-signal"
-            enter-from-class="opacity-0 -translate-y-2 scale-[0.98]"
-            enter-to-class="opacity-100 translate-y-0 scale-100"
-            leave-active-class="transition duration-160 ease-signal"
-            leave-from-class="opacity-100 translate-y-0 scale-100"
-            leave-to-class="opacity-0 -translate-y-2 scale-[0.98]"
+            enter-active-class="transition duration-200 ease-signal"
+            enter-from-class="opacity-0 scale-[0.97]"
+            enter-to-class="opacity-100 scale-100"
+            leave-active-class="transition duration-150 ease-signal"
+            leave-from-class="opacity-100 scale-100"
+            leave-to-class="opacity-0 scale-[0.97]"
           >
             <div
               v-if="mobilePickerSide"
-              role="dialog"
-              :aria-label="mobilePickerSide === 'left' ? 'Choose left business model' : 'Choose right business model'"
-              class="rounded-2xl bg-[#0B1519]/96 backdrop-blur-xl border border-mint/40 p-3 shadow-[0_22px_52px_rgba(0,0,0,0.82),0_0_24px_rgba(16,185,129,0.14)] text-left"
+              class="md:hidden fixed inset-0 z-[75] flex items-center justify-center px-4 pt-20 pb-6 bg-[#02080A]/58 backdrop-blur-[2.5px]"
+              @click.self="mobilePickerSide = null"
             >
-              <div class="flex items-center justify-between gap-2 pb-2.5 mb-2.5 border-b border-white/10">
-                <span class="inline-flex items-center gap-1.5 font-mono text-[9.5px] font-bold uppercase tracking-[0.12em] text-[#00E5A8]">
-                  <span class="w-1.5 h-1.5 rounded-full bg-[#00E5A8]" />
-                  <span>
-                    {{
-                      mobilePickerSide === 'left'
-                        ? settings.t('Select Left Box Model', 'Pilih Model Kotak Kiri')
-                        : settings.t('Select Right Box Model', 'Pilih Model Kotak Kanan')
-                    }}
+              <div
+                role="dialog"
+                aria-modal="true"
+                :aria-label="mobilePickerSide === 'left' ? 'Choose left business model' : 'Choose right business model'"
+                class="w-full max-w-[376px] rounded-2xl bg-[#0B1519]/98 backdrop-blur-xl border border-mint/45 p-3 shadow-[0_24px_64px_rgba(0,0,0,0.9),0_0_28px_rgba(16,185,129,0.2)] text-left"
+              >
+                <div class="flex items-center justify-between gap-2 pb-2.5 mb-2.5 border-b border-white/10">
+                  <span class="inline-flex items-center gap-1.5 font-mono text-[9.5px] font-bold uppercase tracking-[0.12em] text-[#00E5A8]">
+                    <span class="w-1.5 h-1.5 rounded-full bg-[#00E5A8]" />
+                    <span>
+                      {{
+                        mobilePickerSide === 'left'
+                          ? settings.t('Select Left Box Model', 'Pilih Model Kotak Kiri')
+                          : settings.t('Select Right Box Model', 'Pilih Model Kotak Kanan')
+                      }}
+                    </span>
                   </span>
-                </span>
-                <div class="flex items-center gap-1.5">
+                  <div class="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      class="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-white/[0.06] border border-white/15 font-mono text-[8.5px] uppercase tracking-[0.08em] text-[#CBD5E1] cursor-pointer"
+                      @click="emit('swapWings'); mobilePickerSide = null"
+                    >
+                      <ArrowLeftRight class="w-2.5 h-2.5 text-mint" />
+                      <span>{{ settings.t('Swap', 'Tukar') }}</span>
+                    </button>
+                    <button
+                      type="button"
+                      aria-label="Close selector"
+                      class="w-6 h-6 rounded-full bg-white/[0.06] border border-white/10 flex items-center justify-center text-[#94A3B8] cursor-pointer"
+                      @click="mobilePickerSide = null"
+                    >
+                      <X class="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+
+                <!-- Scrollable List of All 8 Animated 3D-Hex Business Stations -->
+                <div class="max-h-[min(60svh,300px)] overflow-y-auto grid grid-cols-2 gap-2 pr-0.5">
                   <button
+                    v-for="(st, sIdx) in BUSINESS_STATIONS"
+                    :key="`mpick-${st.id}`"
                     type="button"
-                    class="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-white/[0.06] border border-white/15 font-mono text-[8.5px] uppercase tracking-[0.08em] text-[#CBD5E1] cursor-pointer"
-                    @click="emit('swapWings'); mobilePickerSide = null"
+                    class="relative flex flex-col items-center justify-end gap-1 py-2 px-1.5 rounded-xl border transition-all cursor-pointer"
+                    :class="
+                      (mobilePickerSide === 'left' && props.leftStation === st.id) || (mobilePickerSide === 'right' && props.rightStation === st.id)
+                        ? 'bg-[#0F272B]/90 border-[#00E5A8]/80 shadow-[0_0_16px_rgba(0,229,168,0.18)]'
+                        : props.leftStation === st.id || props.rightStation === st.id
+                          ? 'bg-[#0D1E22]/70 border-mint/35'
+                          : 'bg-[#081014]/80 border-white/[0.08] hover:border-mint/45'
+                    "
+                    @click="pickMobileStation(st.id)"
                   >
-                    <ArrowLeftRight class="w-2.5 h-2.5 text-mint" />
-                    <span>{{ settings.t('Swap', 'Tukar') }}</span>
-                  </button>
-                  <button
-                    type="button"
-                    aria-label="Close selector"
-                    class="w-6 h-6 rounded-full bg-white/[0.06] border border-white/10 flex items-center justify-center text-[#94A3B8] cursor-pointer"
-                    @click="mobilePickerSide = null"
-                  >
-                    <X class="w-3.5 h-3.5" />
+                    <span
+                      v-if="props.leftStation === st.id || props.rightStation === st.id"
+                      class="absolute top-1.5 right-1.5 px-1.5 py-0.5 rounded-full bg-mint/15 border border-mint/45 font-mono text-[7px] font-bold tracking-[0.08em] text-[#00E5A8] uppercase"
+                    >
+                      {{ props.leftStation === st.id ? 'LEFT' : 'RIGHT' }}
+                    </span>
+                    <div class="h-[88px] w-full flex items-end justify-center">
+                      <HomeNusantaraBusinessHexDiorama
+                        :station-id="st.id"
+                        :highlighted="props.leftStation === st.id || props.rightStation === st.id"
+                        size="strip"
+                        :phase-offset="sIdx"
+                      />
+                    </div>
+                    <span class="font-mono text-[10px] font-semibold tracking-[0.12em] uppercase text-[#E2F7F1]">
+                      {{ st.label }}
+                    </span>
+                    <span class="font-sans text-[9px] text-[#7D9CA2] leading-tight text-center">
+                      {{ st.hint }}
+                    </span>
                   </button>
                 </div>
-              </div>
-
-              <!-- Scrollable List of All 8 Animated 3D-Hex Business Stations -->
-              <div class="max-h-[268px] overflow-y-auto grid grid-cols-2 gap-2 pr-0.5">
-                <button
-                  v-for="(st, sIdx) in BUSINESS_STATIONS"
-                  :key="`mpick-${st.id}`"
-                  type="button"
-                  class="relative flex flex-col items-center justify-end gap-1 py-2 px-1.5 rounded-xl border transition-all cursor-pointer"
-                  :class="
-                    (mobilePickerSide === 'left' && props.leftStation === st.id) || (mobilePickerSide === 'right' && props.rightStation === st.id)
-                      ? 'bg-[#0F272B]/90 border-[#00E5A8]/80 shadow-[0_0_16px_rgba(0,229,168,0.18)]'
-                      : props.leftStation === st.id || props.rightStation === st.id
-                        ? 'bg-[#0D1E22]/70 border-mint/35'
-                        : 'bg-[#081014]/80 border-white/[0.08] hover:border-mint/45'
-                  "
-                  @click="pickMobileStation(st.id)"
-                >
-                  <span
-                    v-if="props.leftStation === st.id || props.rightStation === st.id"
-                    class="absolute top-1.5 right-1.5 px-1.5 py-0.5 rounded-full bg-mint/15 border border-mint/45 font-mono text-[7px] font-bold tracking-[0.08em] text-[#00E5A8] uppercase"
-                  >
-                    {{ props.leftStation === st.id ? 'LEFT' : 'RIGHT' }}
-                  </span>
-                  <div class="h-[88px] w-full flex items-end justify-center">
-                    <HomeNusantaraBusinessHexDiorama
-                      :station-id="st.id"
-                      :highlighted="props.leftStation === st.id || props.rightStation === st.id"
-                      size="strip"
-                      :phase-offset="sIdx"
-                    />
-                  </div>
-                  <span class="font-mono text-[10px] font-semibold tracking-[0.12em] uppercase text-[#E2F7F1]">
-                    {{ st.label }}
-                  </span>
-                  <span class="font-sans text-[9px] text-[#7D9CA2] leading-tight text-center">
-                    {{ st.hint }}
-                  </span>
-                </button>
               </div>
             </div>
           </Transition>

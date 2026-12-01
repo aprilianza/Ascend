@@ -438,7 +438,7 @@ const dotGrid = computed(() => {
       </div>
 
       <!-- Centered SCROLL cue leading smoothly into the 3D Hexagon Portal -->
-      <div class="mt-14 sm:mt-16 flex flex-col items-center">
+      <div class="relative z-10 mt-14 sm:mt-16 flex flex-col items-center">
         <a
           href="#counting-portal"
           class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full border border-[#1B3538]/85 bg-[#081317]/80 hover:border-[#00E5A8]/70 font-mono text-[9.5px] uppercase tracking-[0.22em] text-[#8FA8AC] hover:text-[#00E5A8] transition-all duration-fast"
@@ -449,10 +449,15 @@ const dotGrid = computed(() => {
       </div>
     </div>
 
-    <!-- Soft bottom gradient feather melting cleanly into the dark portal abyss -->
+    <!-- Soft bottom gradient feather melting cleanly into the dark portal abyss (Desktop unchanged; deeper seamless veil on Mobile) -->
     <div
-      class="pointer-events-none absolute inset-x-0 bottom-0 h-24"
+      class="pointer-events-none hidden md:block absolute inset-x-0 bottom-0 h-24"
       style="background: linear-gradient(180deg, transparent 0%, #060A0F 100%);"
+      aria-hidden="true"
+    />
+    <div
+      class="pointer-events-none md:hidden absolute inset-x-0 bottom-0 h-44"
+      style="background: linear-gradient(180deg, transparent 0%, rgba(10, 14, 20, 0.44) 32%, rgba(6, 10, 15, 0.84) 70%, #060A0F 100%);"
       aria-hidden="true"
     />
   </section>

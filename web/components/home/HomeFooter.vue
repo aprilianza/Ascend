@@ -51,7 +51,7 @@ const skylinePrisms: SkylinePrism[] = (() => {
       capStroke: isMint ? '#34D399' : isAmber ? '#F59E0B' : '#314158',
       capGlow: isMint || isAmber,
       waveClass: waves[i % 4]!,
-      dur: Number((3.8 + (i % 5) * 0.42).toFixed(2)),
+      dur: Number((3.1 + (i % 5) * 0.34).toFixed(2)),
       delay: Number((-(i * 0.44)).toFixed(2)),
       row: 'back',
     })
@@ -61,7 +61,7 @@ const skylinePrisms: SkylinePrism[] = (() => {
   for (let i = 0; i < 13; i++) {
     const cx = 86 + i * 105.6
     const edgeFactor = Math.abs(cx - 720) / 720
-    const baseH = Math.round(92 + edgeFactor * 38 + ((i * 13) % 14))
+    const baseH = Math.round(104 + edgeFactor * 40 + ((i * 13) % 16))
 
     let capFill = '#172130'
     let capStroke = '#2F3F57'
@@ -93,7 +93,7 @@ const skylinePrisms: SkylinePrism[] = (() => {
       capStroke,
       capGlow,
       waveClass: waves[(i + 2) % 4]!,
-      dur: Number((3.4 + ((i + 2) % 5) * 0.38).toFixed(2)),
+      dur: Number((2.9 + ((i + 2) % 5) * 0.32).toFixed(2)),
       delay: Number((-(i * 0.48 + 0.35)).toFixed(2)),
       row: 'front',
     })
@@ -319,81 +319,15 @@ function hexRight(cx: number, topY: number): string {
 
 <style scoped>
 .footer-prism-hover-wrap {
-  will-change: transform;
   transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .footer-prism-hover-wrap.is-hovered {
-  transform: translate3d(0, -14px, 0);
+  transform: translateY(-14px);
 }
 
 .footer-poly-smooth {
   transition: fill 0.32s ease, stroke 0.32s ease;
-}
-
-.footer-prism-wave {
-  will-change: transform;
-}
-
-/* Concrete numeric keyframes (zero CSS vars inside transform so Chromium SVG compositor runs at 60fps!) */
-.footer-wave-a {
-  animation: footer-rise-18 4.2s ease-in-out infinite;
-}
-
-.footer-wave-b {
-  animation: footer-rise-26 4.6s ease-in-out infinite;
-}
-
-.footer-wave-c {
-  animation: footer-rise-14 3.9s ease-in-out infinite;
-}
-
-.footer-wave-d {
-  animation: footer-rise-22 4.4s ease-in-out infinite;
-}
-
-.footer-light-twinkle {
-  animation: footer-mote-twinkle 3.8s ease-in-out infinite;
-}
-
-.footer-shaft-breathe {
-  animation: footer-shaft-glow 5.5s ease-in-out infinite;
-}
-
-@keyframes footer-rise-18 {
-  0%, 100% { transform: translate3d(0, 4px, 0); }
-  50% { transform: translate3d(0, -18px, 0); }
-}
-
-@keyframes footer-rise-26 {
-  0%, 100% { transform: translate3d(0, 4px, 0); }
-  50% { transform: translate3d(0, -26px, 0); }
-}
-
-@keyframes footer-rise-14 {
-  0%, 100% { transform: translate3d(0, 4px, 0); }
-  50% { transform: translate3d(0, -14px, 0); }
-}
-
-@keyframes footer-rise-22 {
-  0%, 100% { transform: translate3d(0, 4px, 0); }
-  50% { transform: translate3d(0, -22px, 0); }
-}
-
-@keyframes footer-mote-twinkle {
-  0%, 100% {
-    opacity: 0.22;
-    transform: translate3d(0, 4px, 0);
-  }
-  50% {
-    opacity: 0.96;
-    transform: translate3d(0, -6px, 0);
-  }
-}
-
-@keyframes footer-shaft-glow {
-  0%, 100% { opacity: 0.42; }
-  50% { opacity: 0.95; }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -179,9 +179,9 @@ export const HOME_COPY_ID = {
     eyebrow: 'SELAMAT DATANG · PETA PELUANG USAHA NUSANTARA',
     wordmark: 'ASCEND',
     wordmarkHoverNote: 'MULAI KECIL · TUMBUH BERTAHAP · CAPAI PUNCAK',
-    headlineLine1: 'Temukan ruang usaha yang masih bisa',
-    headlineLine2Prefix: 'kamu',
-    headlineLine2Accent: 'isi.',
+    headlineLine1: 'Temukan tempatmu',
+    headlineLine2Prefix: 'untuk',
+    headlineLine2Accent: 'bertumbuh.',
     subtitle:
       'Lihat di mana kedai pertamamu masih punya ruang, dari hitungan jumlah usaha terhadap kapasitas permintaan setempat, bukan sekadar firasat jalan ramai.',
     businessCoffee: 'Kedai kopi',

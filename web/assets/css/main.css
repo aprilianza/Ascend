@@ -3045,6 +3045,117 @@ html.ascend-calm-motion .treasure-dash-march {
   animation-duration: 12.5s !important;
 }
 
+html.ascend-calm-motion .footer-wave-a,
+html.ascend-calm-motion .footer-wave-b,
+html.ascend-calm-motion .footer-wave-c,
+html.ascend-calm-motion .footer-wave-d {
+  animation-duration: 7.4s !important;
+}
+
+html.ascend-calm-motion .footer-light-twinkle,
+html.ascend-calm-motion .footer-shaft-breathe {
+  animation-duration: 9.5s !important;
+  opacity: 0.65;
+}
+
+@keyframes footer-bar-wave-a {
+  0%, 100% {
+    transform: translateY(8px);
+  }
+  50% {
+    transform: translateY(-28px);
+  }
+}
+
+@keyframes footer-bar-wave-b {
+  0%, 100% {
+    transform: translateY(8px);
+  }
+  50% {
+    transform: translateY(-38px);
+  }
+}
+
+@keyframes footer-bar-wave-c {
+  0%, 100% {
+    transform: translateY(6px);
+  }
+  50% {
+    transform: translateY(-22px);
+  }
+}
+
+@keyframes footer-bar-wave-d {
+  0%, 100% {
+    transform: translateY(8px);
+  }
+  50% {
+    transform: translateY(-32px);
+  }
+}
+
+@keyframes footer-mote-twinkle-global {
+  0%, 100% {
+    opacity: 0.24;
+    transform: translateY(4px);
+  }
+  50% {
+    opacity: 0.96;
+    transform: translateY(-7px);
+  }
+}
+
+@keyframes footer-shaft-glow-global {
+  0%, 100% {
+    opacity: 0.42;
+  }
+  50% {
+    opacity: 0.95;
+  }
+}
+
+.footer-wave-a {
+  animation-name: footer-bar-wave-a;
+  animation-duration: 3.4s;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+}
+
+.footer-wave-b {
+  animation-name: footer-bar-wave-b;
+  animation-duration: 3.9s;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+}
+
+.footer-wave-c {
+  animation-name: footer-bar-wave-c;
+  animation-duration: 3.1s;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+}
+
+.footer-wave-d {
+  animation-name: footer-bar-wave-d;
+  animation-duration: 3.7s;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+}
+
+.footer-light-twinkle {
+  animation-name: footer-mote-twinkle-global;
+  animation-duration: 3.8s;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+}
+
+.footer-shaft-breathe {
+  animation-name: footer-shaft-glow-global;
+  animation-duration: 5.5s;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+}
+
 html.ascend-calm-motion .open-sign-glow,
 html.ascend-calm-motion .animate-ping,
 html.ascend-calm-motion .animate-pulse,
@@ -3072,13 +3183,6 @@ html.ascend-calm-motion .hiw-flow-dash,
 html.ascend-calm-motion .hiw-flow-dash-slow,
 html.ascend-calm-motion .hiw-radar-pulse,
 html.ascend-calm-motion .hiw-dot-pulse,
-html.ascend-calm-motion .footer-prism-wave,
-html.ascend-calm-motion .footer-wave-a,
-html.ascend-calm-motion .footer-wave-b,
-html.ascend-calm-motion .footer-wave-c,
-html.ascend-calm-motion .footer-wave-d,
-html.ascend-calm-motion .footer-light-twinkle,
-html.ascend-calm-motion .footer-shaft-breathe,
 html.ascend-calm-motion .summit-gpu-aurora-a,
 html.ascend-calm-motion .summit-gpu-aurora-b,
 html.ascend-calm-motion .summit-gpu-aurora-c,

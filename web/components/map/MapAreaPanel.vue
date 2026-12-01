@@ -398,7 +398,7 @@ const whatAscendDoesNotDo = computed(() => [
     <!-- Scrollable Body: Full-Width Original Desktop Content Layout Anchored to the 4 Top Filter Pills -->
     <div
       ref="mobileBodyRef"
-      class="flex-1 overflow-y-auto px-5 py-4 space-y-5 relative"
+      class="flex-1 overflow-y-auto overscroll-y-contain px-5 py-4 space-y-5 relative"
       @scroll.passive="onMobileBodyScroll"
     >
       <!-- ==================== SECTION 1: LABEL, ROUTE & ASK ==================== -->
